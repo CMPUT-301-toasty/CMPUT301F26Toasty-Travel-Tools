@@ -62,6 +62,16 @@ fun AdminDashboardScreen(navController: NavController) {
                 title = "Notification Logs",
                 onClick = { navController.navigate("admin_notification_logs") }
             )
+            ToastyNavRow(
+                title = "Message Logs",
+                onClick = { navController.navigate("admin_message_logs") }
+            )
+            ToastyNavRow(
+                title = "Test Existing Chat",
+                onClick = {
+                    navController.navigate("chat/Qci1q9Tvg5gIxYuVrEn0")
+                }
+            )
         }
     }
 }

@@ -241,6 +241,13 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 onBack = { navController.navigate("admin") }
             )
         }
+        composable("admin_message_logs") {
+            adminOnly {
+                AdminMessageLogsScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
 
         // Reservation confirmation
         composable("confirmation/{reservationId}") { backStackEntry ->
