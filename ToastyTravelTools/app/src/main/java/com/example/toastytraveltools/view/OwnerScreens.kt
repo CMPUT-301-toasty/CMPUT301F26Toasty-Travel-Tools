@@ -399,6 +399,8 @@ fun OwnerScreenCreateLottery(
     var bookingStart by remember { mutableStateOf("") }
     var bookingEnd by remember { mutableStateOf("") }
     var numberOfWinners by remember { mutableStateOf("") }
+    var waitlistLimit by remember {mutableStateOf(false)} // whether or not we have a limit on the waitlist(optional)
+    var waitlistCapacity by remember { mutableStateOf("")}
     
     var errorMessage by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
@@ -470,6 +472,31 @@ fun OwnerScreenCreateLottery(
                     }
                 )
             }
+            LotteryFormSection("Waitlist Capacity") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                )
+                {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Limit waitlist size", style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Switch(
+                        checked = waitlistLimit,
+                        onCheckedChange = { waitlistLimit = it }
+                    )
+                }
+                if (waitlistLimit) {
+                    OutlinedTextField(
+                        value = waitlistCapacity,
+                        onValueChange = { waitlistCapacity = it },
+                        label = { Text("Maximum waitlist size *") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+            }
 
             Button(
                 shape = MaterialTheme.shapes.small,
@@ -515,6 +542,15 @@ fun OwnerScreenCreateLottery(
                         errorMessage = "Please enter a valid number of winners."
                         return@Button
                     }
+
+                    val capacity: Int? = if (waitlistLimit) {
+                        val cap = waitlistCapacity.trim().toIntOrNull()
+                        if (cap == null || cap <= 0) {
+                            errorMessage = "Please enter a valid waitlist capacity."
+                            return@Button
+                        }
+                        cap
+                    } else null
                     
                     errorMessage = ""
                     isSaving = true
@@ -526,7 +562,8 @@ fun OwnerScreenCreateLottery(
                         registrationEnd = Timestamp(regEnd),
                         bookingStartDate = Timestamp(bookStart),
                         bookingEndDate = Timestamp(bookEnd),
-                        numberOfWinners = winners
+                        numberOfWinners = winners,
+                        waitlistCapacity = capacity
                     )
                     
                     lotteryRepository.addLottery(
