@@ -45,5 +45,6 @@ data class Campsite (
     var rating: Double = 0.0,
     val tags: List<String> = emptyList(),
     val qrCodeUrl: String = "",
-    val ownerId: String = ""
+    val ownerId: String = "",
+    val rules: List<String> = emptyList()
 )
