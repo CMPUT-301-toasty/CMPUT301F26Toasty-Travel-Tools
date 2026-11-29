@@ -29,11 +29,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +58,7 @@ import com.example.toastytraveltools.controller.LotteryRepository
 import com.example.toastytraveltools.model.Campsite
 import com.example.toastytraveltools.model.Lottery
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -242,8 +246,15 @@ fun LotteryDetailsScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                WaitlistCard(waitlist = current.waitlist, winners = current.winners)
+                WaitlistCard(
+                    ownerId = deviceId,
+                    lotteryId = current.id,
+                    lotteryName = lotteryHeading(current, campsites),
+                    waitlist = current.waitlist,
+                    winners = current.winners
+                )
             }
+
         }
 
         // pinned to the bottom of the screen; only the lottery's owner can edit it
@@ -330,14 +341,79 @@ private fun SelectedCampsiteRow(campsite: Campsite, waitlistCapacity: Int?) {
 }
 
 /**
+ * Sends a notification log to entrants in [targetEntrantIds], excluding those who opted out.
+ */
+fun sendWaitlistNotification(
+    ownerId: String,
+    lotteryId: String,
+    lotteryName: String,
+    targetEntrantIds: List<String>,
+    recipientNames: Map<String, String>,
+    messageText: String,
+    onDone: (Int) -> Unit,
+    onError: (Exception) -> Unit
+) {
+    val db = FirebaseFirestore.getInstance()
+    if (targetEntrantIds.isEmpty()) {
+        onDone(0)
+        return
+    }
+
+    var sentCount = 0
+    var processedCount = 0
+
+    targetEntrantIds.forEach { entrantId ->
+        db.collection("entrants").document(entrantId).get()
+            .addOnSuccessListener { doc ->
+                val enabled = doc.getBoolean("notificationsEnabled") ?: true
+                if (enabled) {
+                    val log = mapOf(
+                        "sender" to "Owner",
+                        "ownerId" to ownerId,
+                        "recipientId" to entrantId,
+                        "recipientName" to (recipientNames[entrantId] ?: "Entrant"),
+                        "message" to messageText,
+                        "lotteryId" to lotteryId,
+                        "lotteryName" to lotteryName,
+                        "timestamp" to Timestamp.now()
+                    )
+                    db.collection("notification_logs").add(log)
+                    sentCount++
+                }
+                processedCount++
+                if (processedCount == targetEntrantIds.size) {
+                    onDone(sentCount)
+                }
+            }
+            .addOnFailureListener {
+                processedCount++
+                if (processedCount == targetEntrantIds.size) {
+                    onDone(sentCount)
+                }
+            }
+    }
+}
+
+/**
  * Lists the name of everyone who entered, looked up from their entrant profiles. Winners are taken
  * off the waitlist when the lottery is drawn, so they're listed first and marked as winners.
  */
 @Composable
-private fun WaitlistCard(waitlist: List<String>, winners: List<String>) {
+private fun WaitlistCard(
+    ownerId: String,
+    lotteryId: String,
+    lotteryName: String,
+    waitlist: List<String>,
+    winners: List<String>
+) {
     val entrants = (winners + waitlist).distinct()
-    // entrant id -> name, filled in as each profile loads
     val names = remember { mutableStateMapOf<String, String>() }
+
+    var showNotificationDialog by remember { mutableStateOf(false) }
+    var selectedEntrantId by remember { mutableStateOf<String?>(null) }
+    var messageText by remember { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(entrants) {
         entrants.filter { it !in names }.forEach { entrantId ->
@@ -349,6 +425,91 @@ private fun WaitlistCard(waitlist: List<String>, winners: List<String>) {
         }
     }
 
+    if (showNotificationDialog) {
+        val selectedId = selectedEntrantId
+        val recipientLabel = if (selectedId != null) {
+            "Recipient: ${names[selectedId] ?: "Entrant"}"
+        } else {
+            "Recipients: All waitlist entrants (${entrants.size})"
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSending) {
+                    showNotificationDialog = false
+                    selectedEntrantId = null
+                    messageText = ""
+                }
+            },
+            title = { Text("Send Notification") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = recipientLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Write a message to send to entrants. Entrants who opted out of notifications will not receive it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = messageText,
+                        onValueChange = { messageText = it },
+                        label = { Text("Notification Message *") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (messageText.isBlank()) return@TextButton
+                        isSending = true
+                        val targets = if (selectedId != null) listOf(selectedId) else entrants
+
+                        sendWaitlistNotification(
+                            ownerId = ownerId,
+                            lotteryId = lotteryId,
+                            lotteryName = lotteryName,
+                            targetEntrantIds = targets,
+                            recipientNames = names.toMap(),
+                            messageText = messageText.trim(),
+                            onDone = { sentCount ->
+                                isSending = false
+                                showNotificationDialog = false
+                                selectedEntrantId = null
+                                messageText = ""
+                                statusMessage = "Notification sent to $sentCount entrant(s)"
+                            },
+                            onError = { e ->
+                                isSending = false
+                                statusMessage = "Error sending: ${e.message}"
+                            }
+                        )
+                    },
+                    enabled = !isSending && messageText.isNotBlank()
+                ) {
+                    Text(if (isSending) "Sending..." else "Send")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNotificationDialog = false
+                        selectedEntrantId = null
+                        messageText = ""
+                    },
+                    enabled = !isSending
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     LotteryCard {
         if (entrants.isEmpty()) {
             Text(
@@ -357,27 +518,71 @@ private fun WaitlistCard(waitlist: List<String>, winners: List<String>) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp)
             )
-        }
-        entrants.forEachIndexed { index, entrantId ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = names[entrantId] ?: "Loading...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                if (entrantId in winners) {
+        } else {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Winner",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = "${entrants.size} Entrants",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            selectedEntrantId = null
+                            messageText = ""
+                            showNotificationDialog = true
+                        },
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text("Send notification")
+                    }
+                }
+
+                statusMessage?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+
+                entrants.forEachIndexed { index, entrantId ->
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedEntrantId = entrantId
+                                messageText = ""
+                                showNotificationDialog = true
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = names[entrantId] ?: "Loading...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (entrantId in winners) {
+                            Text(
+                                text = "Winner",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Text(
+                                text = "Notify →",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
             }
         }
