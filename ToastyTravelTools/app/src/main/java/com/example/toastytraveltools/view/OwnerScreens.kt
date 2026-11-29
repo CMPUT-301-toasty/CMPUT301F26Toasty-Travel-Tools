@@ -41,6 +41,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import java.util.Calendar
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -321,23 +326,17 @@ private fun LotteryDateRangeDialog(
     val startMillis = lotteryDayToPickerMillis(start)
     // the picker rejects an end before the start, so drop a bad saved end
     val endMillis = lotteryDayToPickerMillis(end)?.takeIf { startMillis != null && it >= startMillis }
-    val state = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = startMillis,
-        initialSelectedEndDateMillis = endMillis,
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                firstMillis == null || utcTimeMillis >= firstMillis
-        }
-    )
+    var selectedStart by remember { mutableStateOf(startMillis) }
+    var selectedEnd by remember { mutableStateOf(endMillis) }
     var error by remember { mutableStateOf<String?>(null) }
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
-                val pickedStart = state.selectedStartDateMillis
+                val pickedStart = selectedStart
                 // a single tapped day is a one-day window
-                val pickedEnd = state.selectedEndDateMillis ?: pickedStart
+                val pickedEnd = selectedEnd ?: pickedStart
                 if (pickedStart == null || pickedEnd == null) {
                     error = "Pick a start and end date"
                 } else {
@@ -350,9 +349,12 @@ private fun LotteryDateRangeDialog(
         }
     ) {
         Column {
-            DateRangePicker(
-                state = state,
-                modifier = Modifier.weight(1f),
+            MonthRangePicker(
+                selectedStartMillis = selectedStart,
+                selectedEndMillis = selectedEnd,
+                isSelectable = { firstMillis == null || it >= firstMillis },
+                onSelectionChange = { s, e -> selectedStart = s; selectedEnd = e; error = null },
+                initialMonthMillis = firstMillis,
                 title = { Text(text = title, modifier = Modifier.padding(16.dp)) }
             )
             Text(
@@ -853,4 +855,164 @@ private fun LotteryFormScaffold(
         },
         content = content
     )
+}
+
+// one-month range calendar with arrows to move between months
+private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
+
+private fun utcCalendar(): Calendar = Calendar.getInstance(UTC).apply { clear() }
+
+/** Months since year 0, so stepping back and forth is plain arithmetic. */
+private fun monthIndexOf(utcMillis: Long): Int {
+    val cal = Calendar.getInstance(UTC).apply { timeInMillis = utcMillis }
+    return cal.get(Calendar.YEAR) * 12 + cal.get(Calendar.MONTH)
+}
+
+private fun todayUtcMillis(): Long {
+    val local = Calendar.getInstance()
+    return utcCalendar().apply {
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
+
+/**
+ * Picks the next range after the user taps [day]. Days are midnight UTC millis,
+ * the same as the Material date pickers.
+ */
+private fun nextRangeSelection(start: Long?, end: Long?, day: Long): Pair<Long?, Long?> = when {
+    start == null || end != null -> day to null
+    day < start -> day to null
+    else -> start to day
+}
+
+/**
+ * A one-month calendar for picking a date range, with arrows to move between months.
+ * All millis are midnight UTC, like Material's DateRangePicker.
+ */
+@Composable
+private fun MonthRangePicker(
+    selectedStartMillis: Long?,
+    selectedEndMillis: Long?,
+    isSelectable: (Long) -> Boolean,
+    onSelectionChange: (Long?, Long?) -> Unit,
+    modifier: Modifier = Modifier,
+    initialMonthMillis: Long? = null,
+    title: (@Composable () -> Unit)? = null
+) {
+    var monthIndex by remember {
+        mutableIntStateOf(monthIndexOf(selectedStartMillis ?: initialMonthMillis ?: todayUtcMillis()))
+    }
+    val monthStart = utcCalendar().apply { set(monthIndex / 12, monthIndex % 12, 1) }
+    val daysInMonth = monthStart.getActualMaximum(Calendar.DAY_OF_MONTH)
+    // Sunday-first grid; blank cells before the 1st
+    val leadingBlanks = monthStart.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY
+    val monthLabel = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+        .apply { timeZone = UTC }
+        .format(Date(monthStart.timeInMillis))
+    val today = todayUtcMillis()
+
+    Column(modifier = modifier.padding(horizontal = 12.dp)) {
+        title?.invoke()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { monthIndex-- },
+                modifier = Modifier.semantics { contentDescription = "Previous month" }
+            ) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
+            Text(
+                text = monthLabel,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            IconButton(
+                onClick = { monthIndex++ },
+                modifier = Modifier.semantics { contentDescription = "Next month" }
+            ) { Text("›", style = MaterialTheme.typography.headlineMedium) }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("S", "M", "T", "W", "T", "F", "S").forEach {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                )
+            }
+        }
+
+        val cells = leadingBlanks + daysInMonth
+        val rows = (cells + 6) / 7
+        for (row in 0 until rows) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for (col in 0 until 7) {
+                    val dayNumber = row * 7 + col - leadingBlanks + 1
+                    Box(modifier = Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        if (dayNumber in 1..daysInMonth) {
+                            val dayMillis = (monthStart.clone() as Calendar)
+                                .apply { set(Calendar.DAY_OF_MONTH, dayNumber) }.timeInMillis
+                            DayCell(
+                                day = dayNumber,
+                                selectable = isSelectable(dayMillis),
+                                isToday = dayMillis == today,
+                                isEndpoint = dayMillis == selectedStartMillis || dayMillis == selectedEndMillis,
+                                inRange = selectedStartMillis != null && selectedEndMillis != null &&
+                                        dayMillis > selectedStartMillis && dayMillis < selectedEndMillis,
+                                onClick = {
+                                    val (s, e) = nextRangeSelection(selectedStartMillis, selectedEndMillis, dayMillis)
+                                    onSelectionChange(s, e)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(
+    day: Int,
+    selectable: Boolean,
+    isToday: Boolean,
+    isEndpoint: Boolean,
+    inRange: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val background = when {
+        isEndpoint -> colors.primary
+        inRange -> colors.secondaryContainer
+        else -> Color.Transparent
+    }
+    val textColor = when {
+        !selectable -> colors.onSurface.copy(alpha = 0.38f)
+        isEndpoint -> colors.onPrimary
+        inRange -> colors.onSecondaryContainer
+        isToday -> colors.primary
+        else -> colors.onSurface
+    }
+    Box(
+        modifier = Modifier
+            .padding(2.dp)
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(enabled = selectable, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = day.toString(),
+            color = textColor,
+            fontWeight = if (isToday || isEndpoint) FontWeight.Bold else FontWeight.Normal
+        )
+    }
 }
