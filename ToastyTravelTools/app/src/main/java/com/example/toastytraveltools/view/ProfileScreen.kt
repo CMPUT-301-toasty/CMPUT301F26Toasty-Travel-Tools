@@ -736,13 +736,6 @@ fun ProfileHostingSection(
                 onClick = { onCampsiteClick(site.id) }
             )
         }
-        Button(
-            onClick = onCreateLotteryClick,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Create a lottery")
-        }
     }
     OutlinedButton(
         onClick = onAddCampsiteClick,
@@ -750,6 +743,15 @@ fun ProfileHostingSection(
         modifier = Modifier.fillMaxWidth()
     ) {
         Text("List a campsite")
+    }
+    if (myCampsites.isNotEmpty()) {
+        Button(
+            onClick = onCreateLotteryClick,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Create a lottery")
+        }
     }
     ToastyNavRow(
         title = "Bookings for my campsites",
