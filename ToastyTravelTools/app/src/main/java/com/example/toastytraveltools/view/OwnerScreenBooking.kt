@@ -295,7 +295,7 @@ fun OwnerScreenBooking(
                 }
             } else if (shown.isEmpty()) {
                 val emptyMessage = when (selectedTab) {
-                    "active" -> "No active reservations"
+                    "active" -> if (campsiteIdFilter != null) "No booked dates" else "No active reservations"
                     "past" -> "No past reservations"
                     "canceled" -> "No canceled reservations"
                     else -> "No reservations"
@@ -324,12 +324,13 @@ fun OwnerScreenBooking(
                                     fontWeight = FontWeight.Bold
                                 )
 
-                                if (reservation.entrantName.isNotBlank()) {
-                                    Text(
-                                        text = "Booked by: ${reservation.entrantName}",
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
+
+                                val entrantName = rememberEntrantName(reservation.entrant_id, reservation.entrantName)
+                                Text(
+                                    text = "Booked by: ${entrantName.ifBlank { "Unknown entrant" }}",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+
 
                                 if (reservation.location.isNotBlank()) {
                                     Text(
@@ -366,7 +367,7 @@ fun OwnerScreenBooking(
                                         .padding(top = 8.dp),
                                     shape = MaterialTheme.shapes.small
                                 ) {
-                                    Text("Message ${reservation.entrantName.ifBlank { "entrant" }}")
+                                    Text("Message ${entrantName.ifBlank { "entrant" }}")
                                 }
 
                                 if (selectedTab == "active") {
@@ -391,4 +392,23 @@ fun OwnerScreenBooking(
             }
         }
     }
+}
+/**
+ * Saves name of the entrant the booking is for. Uses the name saved on the
+ * reservation, or looks it up from their profile if none was saved.
+ */
+@Composable
+private fun rememberEntrantName(entrantId: String, savedName: String): String {
+    var name by remember(entrantId, savedName) { mutableStateOf(savedName) }
+    LaunchedEffect(entrantId, savedName) {
+        if (savedName.isNotBlank() || entrantId.isBlank()) return@LaunchedEffect
+        FirebaseFirestore.getInstance()
+            .collection("entrants")
+            .document(entrantId)
+            .get()
+            .addOnSuccessListener { doc ->
+                doc.getString("name")?.takeIf { it.isNotBlank() }?.let { name = it }
+            }
+    }
+    return name
 }
