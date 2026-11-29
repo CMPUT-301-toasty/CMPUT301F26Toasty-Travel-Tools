@@ -4,7 +4,8 @@ LotteryDetailsScreen.kt
 Purpose: Shows the details of one lottery. Opened by clicking a lottery in the Lotteries list on a
 campsite's Details page. From top to bottom: the campsite name(s), whether registration is open
 (and when it closes), a row of entrants / winners / waitlist places, the campsites in the lottery,
-the registration and booking dates, and a button that opens the edit lottery screen.
+the registration and booking dates, the list of entrants with winners marked (owner only), and a button that opens the edit
+lottery screen.
 
 Issues:
  - the waitlist cap is shared by every campsite in the lottery, so each campsite row shows the
@@ -37,6 +38,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -231,6 +234,16 @@ fun LotteryDetailsScreen(
                     LotteryDateRow("Booking closes", formatLotteryDate(current.bookingEndDate))
                 }
             }
+
+            // everyone who entered, winners marked; only the lottery's owner can see who joined
+            if (isCampsiteOwner(current.ownerId, deviceId)) {
+                Text(
+                    text = "Entrants",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                WaitlistCard(waitlist = current.waitlist, winners = current.winners)
+            }
         }
 
         // pinned to the bottom of the screen; only the lottery's owner can edit it
@@ -312,6 +325,61 @@ private fun SelectedCampsiteRow(campsite: Campsite, waitlistCapacity: Int?) {
         }
         if (waitlistCapacity != null) {
             Text("Waitlist cap $waitlistCapacity", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/**
+ * Lists the name of everyone who entered, looked up from their entrant profiles. Winners are taken
+ * off the waitlist when the lottery is drawn, so they're listed first and marked as winners.
+ */
+@Composable
+private fun WaitlistCard(waitlist: List<String>, winners: List<String>) {
+    val entrants = (winners + waitlist).distinct()
+    // entrant id -> name, filled in as each profile loads
+    val names = remember { mutableStateMapOf<String, String>() }
+
+    LaunchedEffect(entrants) {
+        entrants.filter { it !in names }.forEach { entrantId ->
+            loadProfile(
+                userId = entrantId,
+                onResult = { names[entrantId] = it.name.ifBlank { "Unnamed entrant" } },
+                onError = { names[entrantId] = "Unknown entrant" }
+            )
+        }
+    }
+
+    LotteryCard {
+        if (entrants.isEmpty()) {
+            Text(
+                text = "No entrants yet",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+        entrants.forEachIndexed { index, entrantId ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = names[entrantId] ?: "Loading...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (entrantId in winners) {
+                    Text(
+                        text = "Winner",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
         }
     }
 }
