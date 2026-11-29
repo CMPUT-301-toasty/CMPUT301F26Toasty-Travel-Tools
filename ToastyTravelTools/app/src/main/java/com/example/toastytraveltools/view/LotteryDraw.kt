@@ -119,6 +119,7 @@ fun claimLotterySpot(
     startMillis: Long,
     endMillis: Long,
     guests: Int,
+    acceptedRules: List<String> = emptyList(),
     onSuccess: (Reservation) -> Unit,
     onError: (Exception) -> Unit
 ) {
@@ -196,6 +197,14 @@ fun claimLotterySpot(
 
         check(lottery.spotsRemaining > 0) { "All spots have been claimed by other winners" }
 
+        // the entrant has to have agreed to the campsite's current rules, if the owner
+        // changed them after the entrant opened the dialog they need to read them again
+        val campsiteRules = cleanRules(campsite.rules)
+        check(campsiteRules.isEmpty() || cleanRules(acceptedRules) == campsiteRules) {
+            "The campsite's rules have changed, please read and agree to them again"
+        }
+        val rulesAcceptedAt = if (campsiteRules.isEmpty()) null else Timestamp.now()
+
         // two winners can't book the same days at the same campsite
         val bookedByOthers = otherReservations
             .filter { r -> r.campsiteName == campsite.name }
@@ -214,7 +223,10 @@ fun claimLotterySpot(
             entrant_id = entrantId,
             startDate = Timestamp(Date(startMillis)),
             endDate = Timestamp(Date(endMillis)),
-            guests = guests
+            guests = guests,
+            rulesAccepted = campsiteRules.isNotEmpty(),
+            rulesAcceptedAt = rulesAcceptedAt,
+            acceptedRules = campsiteRules
         )
 
         tx.update(
@@ -237,7 +249,10 @@ fun claimLotterySpot(
                 "entrant_id" to entrantId,
                 "startDate" to reservation.startDate,
                 "endDate" to reservation.endDate,
-                "guests" to guests.toLong()
+                "guests" to guests.toLong(),
+                "rulesAccepted" to reservation.rulesAccepted,
+                "rulesAcceptedAt" to reservation.rulesAcceptedAt,
+                "acceptedRules" to reservation.acceptedRules
             )
         )
         reservation

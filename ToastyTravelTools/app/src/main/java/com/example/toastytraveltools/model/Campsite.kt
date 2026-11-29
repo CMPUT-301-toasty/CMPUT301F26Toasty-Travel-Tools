@@ -33,6 +33,8 @@ import com.google.firebase.firestore.DocumentId
  * @property Tags labels for each campsite
  * @property QrCodeUrl URL of the campsite's QR code image
  * @property ownerId user ID of the campsite owner who created the campsite
+ * @property rules the owner's rules and policies, one string per rule. Entrants must agree
+ *   to them before confirming a reservation
  */
 
 data class Campsite (
@@ -45,5 +47,6 @@ data class Campsite (
     var rating: Double = 0.0,
     val tags: List<String> = emptyList(),
     val qrCodeUrl: String = "",
-    val ownerId: String = ""
+    val ownerId: String = "",
+    val rules: List<String> = emptyList()
 )

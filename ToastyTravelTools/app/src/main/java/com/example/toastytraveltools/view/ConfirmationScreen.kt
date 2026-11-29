@@ -62,6 +62,12 @@ fun ConfirmationScreen(reservation: Reservation, onHome: () -> Unit = {}) {
         Text("Location: ${reservation.location}")
         Text("Dates: ${formatDate(reservation.startDate)} to ${formatDate(reservation.endDate)}")
         Text("Guests: ${reservation.guests}")
+        if (reservation.rulesAccepted) {
+            Text(
+                "Campsite rules agreed to" +
+                        (reservation.rulesAcceptedAt?.let { " on ${formatDate(it)}" } ?: "")
+            )
+        }
         Button(shape = MaterialTheme.shapes.small, onClick = { saveCsv.launch("reservation_${reservation.id}.csv") }) {
             Text("Download CSV")
         }
