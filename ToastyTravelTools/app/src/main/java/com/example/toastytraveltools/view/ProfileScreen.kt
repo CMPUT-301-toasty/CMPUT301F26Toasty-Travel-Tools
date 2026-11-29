@@ -300,7 +300,8 @@ fun ProfileScreen(
     onAddCampsiteClick: () -> Unit = {},
     onAdminClick: () -> Unit = {},
     onCreateLotteryClick: () -> Unit = {},
-    onLotteryClick: (String) -> Unit = {}
+    onLotteryClick: (String) -> Unit = {},
+    onManagerModeClick: () -> Unit = {}
 ) {
     var confirmDeleteProfile by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<UserProfile?>(null) }
@@ -636,15 +637,12 @@ fun ProfileScreen(
             }
             message?.let { Text(it) }
 
-            // Hosting: anyone who lists a campsite owns it and manages it from here
-            ProfileHostingSection(
-                myCampsites = myCampsites,
-                onCampsiteClick = onCampsiteClick,
-                onOwnerBookingsClick = onOwnerBookingsClick,
-                onAddCampsiteClick = onAddCampsiteClick,
-                onCreateLotteryClick = onCreateLotteryClick,
-                myLotteries = myLotteries,
-                onLotteryClick = onLotteryClick
+            // Hosting: Manager / Owner Mode entry
+            ToastySectionLabel("Manager Dashboard")
+            ToastyNavRow(
+                title = "Manager Dashboard",
+                subtitle = if (myCampsites.isNotEmpty()) "${myCampsites.size} campsite${if (myCampsites.size == 1) "" else "s"} listed" else "Manage campsites, lotteries, and bookings",
+                onClick = onManagerModeClick
             )
 
             // Admin tools exist only for admin profiles; nobody else sees the entry
