@@ -1,17 +1,8 @@
 package com.example.toastytraveltools.view
 
 import androidx.compose.foundation.BorderStroke
-
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -39,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.toastytraveltools.model.Reservation
 import com.example.toastytraveltools.controller.CampsiteRepository
+import com.example.toastytraveltools.view.components.OwnerTab
+import com.example.toastytraveltools.view.components.ToastyOwnerBottomBar
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
@@ -119,11 +112,15 @@ fun loadOwnerReservations(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerScreenBooking(
-    onNavigateBack: () -> Unit,
+    onNavigateBack: () -> Unit = {},
     userId: String,
     onMessageClick: (String) -> Unit = {},
     campsiteIdFilter: String? = null,
-    campsiteRepository: CampsiteRepository? = null
+    campsiteRepository: CampsiteRepository? = null,
+    onSwitchToEntrantMode: () -> Unit = {},
+    onSitesClick: () -> Unit = {},
+    onLotteriesClick: () -> Unit = {},
+    onBookingsClick: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf("active") } // "active", "past", "canceled"
     var reservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
@@ -219,13 +216,32 @@ fun OwnerScreenBooking(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (filterName != null) "Bookings · $filterName" else "Bookings for my campsites")
+                    Column {
+                        Text(
+                            text = "FIELDNOTE · OWNER",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = if (filterName != null) "Bookings · $filterName" else "Reservations",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 },
-                navigationIcon = {
-                    TextButton(onClick = onNavigateBack) {
-                        Text("Back")
+                actions = {
+                    TextButton(onClick = onSwitchToEntrantMode) {
+                        Text("← Entrant Mode")
                     }
                 }
+            )
+        },
+        bottomBar = {
+            ToastyOwnerBottomBar(
+                selected = OwnerTab.Bookings,
+                onSitesClick = onSitesClick,
+                onLotteriesClick = onLotteriesClick,
+                onBookingsClick = onBookingsClick
             )
         }
     ) { innerPadding ->
@@ -282,6 +298,12 @@ fun OwnerScreenBooking(
                     Text("Canceled")
                 }
             }
+
+            Text(
+                text = "${shown.size} $selectedTab · sorted by check-in date",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             // Reservation list
             if (isLoading || waitingForFilter) {
