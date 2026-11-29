@@ -199,12 +199,21 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 myCampsites = mySites,
                 onLotteryClick = { id -> navController.navigate("lottery/$id") },
                 onCreateLotteryClick = { navController.navigate("owner_create_lottery") },
+                onSentNotificationsClick = { navController.navigate("owner_sent_notifications") },
                 onSwitchToEntrantMode = { goToExplore() },
                 onSitesClick = { navController.navigate("owner_sites") },
                 onLotteriesClick = { navController.navigate("owner_lottery") },
                 onBookingsClick = { navController.navigate("owner_booking") }
             )
         }
+
+        composable("owner_sent_notifications") {
+            OwnerSentNotificationsScreen(
+                ownerId = deviceId,   // must match the ownerId written in sendWaitlistNotification
+                onBack = { navController.popBackStack() }
+            )
+        }
+
 
         // Owner forms. Anyone can list a campsite; ownerId is this device's id.
         composable("owner_add") {
