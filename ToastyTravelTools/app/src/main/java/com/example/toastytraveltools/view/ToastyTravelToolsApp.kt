@@ -82,6 +82,8 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
     // role read from entrants/{deviceId}; null while loading. Gates the Admin entry and routes.
     val isAdmin = rememberIsAdmin(deviceId)
 
+    // Tracks which role view the admin is currently using.
+    var adminViewMode by remember { mutableStateOf("admin") }
     // first launch on a new device: make the entrant create a profile before anything else
     FirstRunProfileDialog(deviceId = deviceId)
 
@@ -350,7 +352,11 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 onAdminClick = { navController.navigate("admin") },
                 onCreateLotteryClick = { navController.navigate("owner_create_lottery") },
                 onLotteryClick = { lotteryId -> navController.navigate("lottery/$lotteryId") },
-                onManagerModeClick = { navController.navigate("owner_sites") }
+                onManagerClick = { navController.navigate(route = "owner_sites") },
+                adminViewMode = adminViewMode,
+                onSwitchToOwnerView = { adminViewMode = "owner" },
+                onSwitchToEntrantView = { adminViewMode = "entrant" },
+                onSwitchToAdminView = { adminViewMode = "admin" },
             )
         }
 

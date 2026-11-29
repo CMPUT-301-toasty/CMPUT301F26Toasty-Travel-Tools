@@ -301,7 +301,11 @@ fun ProfileScreen(
     onAdminClick: () -> Unit = {},
     onCreateLotteryClick: () -> Unit = {},
     onLotteryClick: (String) -> Unit = {},
-    onManagerModeClick: () -> Unit = {}
+    onManagerClick: () -> Unit = {},
+    adminViewMode: String = "admin",
+    onSwitchToOwnerView: () -> Unit = {},
+    onSwitchToEntrantView: () -> Unit = {},
+    onSwitchToAdminView: () -> Unit = {}
 ) {
     var confirmDeleteProfile by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<UserProfile?>(null) }
@@ -356,7 +360,9 @@ fun ProfileScreen(
                 if (snapshot != null) {
                     // fill in the document id, older lotteries don't store it as a field
                     myLotteries = snapshot.documents
-                        .mapNotNull { doc -> doc.toObject(Lottery::class.java)?.apply { id = doc.id } }
+                        .mapNotNull { doc ->
+                            doc.toObject(Lottery::class.java)?.apply { id = doc.id }
+                        }
                         .sortedByDescending { it.registrationStart?.seconds ?: 0L }
                 }
             }
@@ -394,7 +400,7 @@ fun ProfileScreen(
                 onProfileClick = { onProfileClick(userId) }
             )
         }
-    ){ innerpadding ->
+    ) { innerpadding ->
         Column(
             modifier = Modifier
                 .padding(innerpadding)
@@ -543,15 +549,19 @@ fun ProfileScreen(
                     }
 
                     Spacer(Modifier.padding(8.dp))
-
-                    OutlinedButton(
-                        shape = MaterialTheme.shapes.small,
-                        onClick = { confirmDeleteProfile = true },
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Delete Profile")
+                    if (!isAdmin) {
+                        OutlinedButton(
+                            shape = MaterialTheme.shapes.small,
+                            onClick = { confirmDeleteProfile = true },
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.error
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Delete Profile")
+                        }
                     }
                 }
                 // on deleting a profile the details keep showing on the screen. Will change that
@@ -637,73 +647,121 @@ fun ProfileScreen(
             }
             message?.let { Text(it) }
 
+
             // Hosting: Manager / Owner Mode entry
             ToastySectionLabel("Manager Dashboard")
             ToastyNavRow(
                 title = "Manager Dashboard",
                 subtitle = if (myCampsites.isNotEmpty()) "${myCampsites.size} campsite${if (myCampsites.size == 1) "" else "s"} listed" else "Manage campsites, lotteries, and bookings",
-                onClick = onManagerModeClick
+                onClick = onManagerClick
             )
 
-            // Admin tools exist only for admin profiles; nobody else sees the entry
-            if (isAdmin) {
+            // Hosting: anyone who lists a campsite owns it and manages it from here
+
+
+            // Hosting: available to regular users and admins acting as owners
+            if (!isAdmin || adminViewMode == "owner") {
+                ProfileHostingSection(
+                    myCampsites = myCampsites,
+                    onCampsiteClick = onCampsiteClick,
+                    onOwnerBookingsClick = onOwnerBookingsClick,
+                    onAddCampsiteClick = onAddCampsiteClick,
+                    onCreateLotteryClick = onCreateLotteryClick,
+                    myLotteries = myLotteries,
+                    onLotteryClick = onLotteryClick
+                )
+            }
+
+            // Admin tools and role switching appear only in Admin View
+            if (isAdmin && adminViewMode == "admin") {
                 ToastySectionLabel("Admin")
+
                 ToastyNavRow(
                     title = "Admin tools",
                     subtitle = "Manage campsites, profiles, images and reviews",
                     onClick = onAdminClick
                 )
-            }
-        }
-    }
 
-    if (confirmDeleteProfile) {
-        ConfirmDestructiveDialog(
-            title = "Delete profile?",
-            message = "Your profile and photo will be removed. This cannot be undone.",
-            confirmLabel = "Delete profile",
-            onConfirm = {
-                confirmDeleteProfile = false
-                deleteProfile(
-                    userId = userId,
-                    onDeleted = {
-                        message = "Profile deleted"
+                ToastySectionLabel("Act as another role")
+
+                ToastyNavRow(
+                    title = "Switch to Owner View",
+                    subtitle = "Use the app as a campsite owner",
+                    onClick = onSwitchToOwnerView
+                )
+
+                ToastyNavRow(
+                    title = "Switch to Entrant View",
+                    subtitle = "Use the app as a campsite entrant",
+                    onClick = onSwitchToEntrantView
+                )
+            }
+
+            // Return button must be OUTSIDE the Admin View condition
+            if (isAdmin && adminViewMode != "admin") {
+                ToastyNavRow(
+                    title = "Return to Admin View",
+                    subtitle = "Switch back to administrator mode",
+                    onClick = onSwitchToAdminView
+                )
+            }
+
+
+            if (confirmDeleteProfile) {
+                ConfirmDestructiveDialog(
+                    title = "Delete profile?",
+                    message = "Your profile and photo will be removed. This cannot be undone.",
+                    confirmLabel = "Delete profile",
+                    onConfirm = {
+                        confirmDeleteProfile = false
+                        deleteProfile(
+                            userId = userId,
+                            onDeleted = {
+                                message = "Profile deleted"
+                            }
+                        )
+                    },
+                    onDismiss = { confirmDeleteProfile = false }
+                )
+            }
+            if (isViewingPolicy == true) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                        .clickable(enabled = true) { isViewingPolicy = false },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.6f)
+                            .fillMaxHeight(0.7f)
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline,
+                                MaterialTheme.shapes.large
+                            )
+                            .padding(18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            text = "App Policy\n\n\nBe Respectful\n\nBe Kind\n\nTake Care of campsites\n\n\nWithin the app, you can join lotteries for a chance to be able to reserve a spot in a campsite. We aim to be fair to all contestants.\n Click anywhere to close this message",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                )
-            },
-            onDismiss = { confirmDeleteProfile = false }
-        )
-    }
-    if(isViewingPolicy == true){
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
-                .clickable(enabled = true) {isViewingPolicy = false},
-            contentAlignment = Alignment.Center
-        ){
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.6f)
-                    .fillMaxHeight(0.7f)
-                    .clip(MaterialTheme.shapes.large)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
-                    .padding(18.dp),
-                contentAlignment = Alignment.Center
-            ){
-                Text(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    text = "App Policy\n\n\nBe Respectful\n\nBe Kind\n\nTake Care of campsites\n\n\nWithin the app, you can join lotteries for a chance to be able to reserve a spot in a campsite. We aim to be fair to all contestants.\n Click anywhere to close this message",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                }
+
             }
+
         }
-
     }
-
 }
+
+
 
 /**
  * "My campsites" plus the owner entries on Profile. Tapping a campsite opens its Details
@@ -777,34 +835,34 @@ fun ProfileHostingSection(
     }
 }
 
-/**
- * Display name for a lottery row: its own name if it has one, otherwise the names of the
- * campsites in it (e.g. "Lakeview, Pine Ridge").
- */
-fun lotteryTitle(lottery: Lottery, campsites: List<Campsite>): String {
-    if (lottery.lotteryName.isNotBlank()) return lottery.lotteryName
-    val names = lottery.campsiteIds.mapNotNull { id -> campsites.find { it.id == id }?.name }
-    return names.joinToString(", ").ifBlank { "Lottery" }
-}
-
-/**
- * Status and registration window for a lottery row, e.g. "Open · Registration Dec 1 – Dec 10, 2026".
- */
-fun lotterySubtitle(lottery: Lottery, now: Timestamp = Timestamp.now()): String {
-    val start = lottery.registrationStart
-    val end = lottery.registrationEnd
-    val status = when {
-        start == null || end == null -> null
-        now < start -> "Upcoming"
-        now > end -> "Closed"
-        else -> "Open"
+    /**
+     * Display name for a lottery row: its own name if it has one, otherwise the names of the
+     * campsites in it (e.g. "Lakeview, Pine Ridge").
+     */
+    fun lotteryTitle(lottery: Lottery, campsites: List<Campsite>): String {
+        if (lottery.lotteryName.isNotBlank()) return lottery.lotteryName
+        val names = lottery.campsiteIds.mapNotNull { id -> campsites.find { it.id == id }?.name }
+        return names.joinToString(", ").ifBlank { "Lottery" }
     }
-    val dayFmt = SimpleDateFormat("MMM d", Locale.getDefault())
-    val fullFmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-    val window = if (start != null && end != null) {
-        "Registration ${dayFmt.format(start.toDate())} – ${fullFmt.format(end.toDate())}"
-    } else null
-    val campsites = lottery.campsiteIds.size
-        .takeIf { it > 1 }?.let { "$it campsites" }
-    return listOfNotNull(status, window, campsites).joinToString(" · ")
-}
+
+    /**
+     * Status and registration window for a lottery row, e.g. "Open · Registration Dec 1 – Dec 10, 2026".
+     */
+    fun lotterySubtitle(lottery: Lottery, now: Timestamp = Timestamp.now()): String {
+        val start = lottery.registrationStart
+        val end = lottery.registrationEnd
+        val status = when {
+            start == null || end == null -> null
+            now < start -> "Upcoming"
+            now > end -> "Closed"
+            else -> "Open"
+        }
+        val dayFmt = SimpleDateFormat("MMM d", Locale.getDefault())
+        val fullFmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+        val window = if (start != null && end != null) {
+            "Registration ${dayFmt.format(start.toDate())} – ${fullFmt.format(end.toDate())}"
+        } else null
+        val campsites = lottery.campsiteIds.size
+            .takeIf { it > 1 }?.let { "$it campsites" }
+        return listOfNotNull(status, window, campsites).joinToString(" · ")
+    }
