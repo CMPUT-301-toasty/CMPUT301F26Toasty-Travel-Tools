@@ -102,7 +102,10 @@ class ReservationRepository {
                         guests = (document.get("guests") as? Number)?.toInt() ?: 0,
                         reviewScore = (document.get("reviewScore") as? Number)?.toInt(),
                         reviewMessage = document.getString("reviewMessage"),
-                        status = document.getString("status") ?: document.getString("Status") ?: "active"
+                        status = document.getString("status") ?: document.getString("Status") ?: "active",
+                        rulesAccepted = document.getBoolean("rulesAccepted") ?: false,
+                        rulesAcceptedAt = document.getTimestamp("rulesAcceptedAt"),
+                        acceptedRules = (document.get("acceptedRules") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
                     )
 
                     _reservations.add(reservation)

@@ -62,6 +62,7 @@ fun OwnerScreenAddCampsite(
     var occupancy by remember { mutableStateOf("") }
     val pickedImages = remember { mutableStateListOf<Uri>() }
     var tags by remember { mutableStateOf("") }
+    var rules by remember { mutableStateOf(listOf<String>()) }
     var errorMessage by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -134,6 +135,12 @@ fun OwnerScreenAddCampsite(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            CampsiteRulesEditor(
+                rules = rules,
+                onRulesChange = { rules = it },
+                enabled = !isSaving
+            )
+
             Button(
                 shape = MaterialTheme.shapes.small,
                 onClick = {
@@ -164,6 +171,7 @@ fun OwnerScreenAddCampsite(
                         description = description,
                         occupancyLimit = occupancyInt,
                         tags = tagList,
+                        rules = cleanRules(rules),
                         qrCodeUrl = generatedQrUrl,
                         ownerId = deviceId
                     )
@@ -612,6 +620,7 @@ fun OwnerScreenEditCampsite(
     val removedImages = remember { mutableStateListOf<String>() }
     val newImages = remember { mutableStateListOf<Uri>() }
     var tags by remember { mutableStateOf("") }
+    var rules by remember { mutableStateOf(listOf<String>()) }
     var errorMessage by remember { mutableStateOf("") }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -632,6 +641,7 @@ fun OwnerScreenEditCampsite(
             removedImages.clear()
             newImages.clear()
             tags = site.tags.joinToString(", ")
+            rules = site.rules
             errorMessage = ""
         }
     }
@@ -740,6 +750,12 @@ fun OwnerScreenEditCampsite(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                CampsiteRulesEditor(
+                    rules = rules,
+                    onRulesChange = { rules = it },
+                    enabled = !isSaving
+                )
+
                 Button(
                     shape = MaterialTheme.shapes.small,
                     onClick = {
@@ -769,7 +785,8 @@ fun OwnerScreenEditCampsite(
                             description = description,
                             occupancyLimit = occupancyInt,
                             imageUrls = keptImages.toList(),
-                            tags = tagList
+                            tags = tagList,
+                            rules = cleanRules(rules)
                         )
 
                         repository.updateCampsite(

@@ -32,6 +32,10 @@ import com.google.firebase.Timestamp
  * @property guests Number of guests included in the reservation.
  * @property reviewScore Optional score submitted for the reservation.
  * @property reviewMessage Optional review message submitted for the reservation.
+ * @property rulesAccepted whether the entrant agreed to the campsite's rules when confirming.
+ * @property rulesAcceptedAt when the entrant agreed to the rules, null if there were none.
+ * @property acceptedRules copy of the rules the entrant agreed to, kept even if the owner
+ *   edits the campsite's rules later.
  */
 data class Reservation (
     val id: String = "",
@@ -44,5 +48,8 @@ data class Reservation (
     val guests: Int = 0,
     var reviewScore: Int? = null,
     var reviewMessage: String? = null,
-    val status: String = "active"
+    val status: String = "active",
+    val rulesAccepted: Boolean = false,
+    val rulesAcceptedAt: Timestamp? = null,
+    val acceptedRules: List<String> = emptyList()
 )

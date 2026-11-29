@@ -96,7 +96,10 @@ fun loadOwnerReservations(
                                 endDate = doc.get("endDate").asReservationTimestamp(),
                                 guests = (doc.get("guests") as? Number)?.toInt() ?: 0,
                                 reviewScore = (doc.get("reviewScore") as? Number)?.toInt(),
-                                status = doc.getString("status") ?: doc.getString("Status") ?: "active"
+                                status = doc.getString("status") ?: doc.getString("Status") ?: "active",
+                                rulesAccepted = doc.getBoolean("rulesAccepted") ?: false,
+                                rulesAcceptedAt = doc.getTimestamp("rulesAcceptedAt"),
+                                acceptedRules = (doc.get("acceptedRules") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
                             )
                         } else {
                             null
