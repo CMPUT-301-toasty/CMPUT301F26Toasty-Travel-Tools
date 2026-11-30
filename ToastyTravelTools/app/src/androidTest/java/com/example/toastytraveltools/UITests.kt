@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.navigation.compose.rememberNavController
@@ -68,6 +69,14 @@ import org.junit.runner.RunWith
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import com.example.toastytraveltools.model.AccessibilitySettings
+import com.example.toastytraveltools.model.ColorBlindMode
+import com.example.toastytraveltools.view.AccessibilityScreen
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.theme.ToastyTravelToolsTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 
 /**
  * UI tests for the single-app flow (no User/Owner/Admin modes).
@@ -1105,5 +1114,92 @@ class UITests {
         composeTestRule.onNodeWithText("2 upcoming").assertIsDisplayed()
         composeTestRule.onNodeWithText("Bookings for my campsites").performClick()
         assertTrue(clicked)
+    }
+
+    // ---- Accessibility mode ----
+
+    @Test
+    fun profileScreen_accessibilityRow_callsCallback() {
+        var opened = false
+        composeTestRule.setContent {
+            ProfileScreen(userId = "testUserId", onAccessibilityClick = { opened = true })
+        }
+
+        composeTestRule.onNodeWithText("Accessibility mode").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Accessibility mode").performScrollTo().performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.OnClick
+        )
+        assertTrue(opened)
+    }
+
+    @Test
+    fun accessibilityScreen_selectColorBlindMode_callsOnSettingsChange() {
+        var latest = AccessibilitySettings()
+        composeTestRule.setContent {
+            var settings by remember { mutableStateOf(AccessibilitySettings()) }
+            AccessibilityScreen(
+                settings = settings,
+                onSettingsChange = { settings = it; latest = it },
+                onReset = {},
+                onBack = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("colorBlind_Off").assertIsSelected()
+        composeTestRule.onNodeWithTag("colorBlind_RedGreen").performClick()
+        composeTestRule.onNodeWithTag("colorBlind_RedGreen").assertIsSelected()
+        composeTestRule.onNodeWithTag("colorBlind_Off").assertIsNotSelected()
+        assertEquals(ColorBlindMode.RedGreen, latest.colorBlindMode)
+    }
+
+    @Test
+    fun accessibilityScreen_dragFontSlider_callsOnSettingsChange() {
+        var latest = AccessibilitySettings()
+        composeTestRule.setContent {
+            var settings by remember { mutableStateOf(AccessibilitySettings()) }
+            AccessibilityScreen(
+                settings = settings,
+                onSettingsChange = { settings = it; latest = it },
+                onReset = {},
+                onBack = {}
+            )
+        }
+
+        composeTestRule.onNodeWithTag("fontSlider").performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1.5f) }
+        assertEquals(AccessibilitySettings.MAX_SCALE, latest.fontScale)
+        assertEquals(1f, latest.buttonScale)
+        composeTestRule.onNodeWithText("150%").assertIsDisplayed()
+    }
+
+    @Test
+    fun accessibilityScreen_resetAndBack_callTheirCallbacks() {
+        var reset = false
+        var back = false
+        composeTestRule.setContent {
+            AccessibilityScreen(
+                settings = AccessibilitySettings(fontScale = 1.3f),
+                onSettingsChange = {},
+                onReset = { reset = true },
+                onBack = { back = true }
+            )
+        }
+
+        composeTestRule.onNodeWithText("Reset to defaults").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Back").performClick()
+        assertTrue(reset)
+        assertTrue(back)
+    }
+
+    @Test
+    fun toastyButton_growsWithButtonScale() {
+        composeTestRule.setContent {
+            ToastyTravelToolsTheme(accessibility = AccessibilitySettings(buttonScale = 1.5f)) {
+                ToastyButton(onClick = {}, modifier = Modifier.testTag("bigButton")) { Text("Go") }
+            }
+        }
+
+        // M3 buttons are at least 40dp tall; at 1.5x they must be at least 60dp
+        composeTestRule.onNodeWithTag("bigButton").assertHeightIsAtLeast(60.dp)
     }
 }

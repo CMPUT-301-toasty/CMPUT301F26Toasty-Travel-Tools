@@ -6,16 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +35,12 @@ import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 
 /**
  * Whether a reservation shows on the owner's bookings screen: it is at one of the owner's
@@ -197,7 +200,7 @@ fun OwnerScreenBooking(
                 )
             },
             confirmButton = {
-                TextButton(
+                ToastyTextButton(
                     onClick = {
                         cancelReservation(
                             reservationId = toCancel.id,
@@ -216,7 +219,7 @@ fun OwnerScreenBooking(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selected = null }) {
+                ToastyTextButton(onClick = { selected = null }) {
                     Text("Keep Reservation")
                 }
             }
@@ -241,7 +244,7 @@ fun OwnerScreenBooking(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onSwitchToEntrantMode) {
+                    ToastyTextButton(onClick = onSwitchToEntrantMode) {
                         Text("← Entrant Mode")
                     }
                 }
@@ -270,9 +273,9 @@ fun OwnerScreenBooking(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                ToastyButton(
                     onClick = { selectedTab = "active" },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { this.selected = selectedTab == "active" },
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(
@@ -280,12 +283,14 @@ fun OwnerScreenBooking(
                         contentColor = if (selectedTab == "active") MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
-                    Text("Active")
+                    // a check mark and bold text mark the chosen tab without relying on colour
+                    if (selectedTab == "active") Text("✓ ", modifier = Modifier.clearAndSetSemantics {})
+                    Text("Active", fontWeight = if (selectedTab == "active") FontWeight.Bold else FontWeight.Normal)
                 }
 
-                Button(
+                ToastyButton(
                     onClick = { selectedTab = "past" },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { this.selected = selectedTab == "past" },
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(
@@ -293,12 +298,14 @@ fun OwnerScreenBooking(
                         contentColor = if (selectedTab == "past") MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
-                    Text("Past")
+                    // a check mark and bold text mark the chosen tab without relying on colour
+                    if (selectedTab == "past") Text("✓ ", modifier = Modifier.clearAndSetSemantics {})
+                    Text("Past", fontWeight = if (selectedTab == "past") FontWeight.Bold else FontWeight.Normal)
                 }
 
-                Button(
+                ToastyButton(
                     onClick = { selectedTab = "canceled" },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { this.selected = selectedTab == "canceled" },
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(
@@ -306,7 +313,9 @@ fun OwnerScreenBooking(
                         contentColor = if (selectedTab == "canceled") MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
-                    Text("Canceled")
+                    // a check mark and bold text mark the chosen tab without relying on colour
+                    if (selectedTab == "canceled") Text("✓ ", modifier = Modifier.clearAndSetSemantics {})
+                    Text("Canceled", fontWeight = if (selectedTab == "canceled") FontWeight.Bold else FontWeight.Normal)
                 }
             }
 
@@ -393,7 +402,7 @@ fun OwnerScreenBooking(
                                         modifier = Modifier.padding(top = 4.dp)
                                     )
                                 }
-                                OutlinedButton(
+                                ToastyOutlinedButton(
                                     onClick = { onMessageClick(reservation.id) },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -404,7 +413,7 @@ fun OwnerScreenBooking(
                                 }
 
                                 if (selectedTab == "active") {
-                                    Button(
+                                    ToastyButton(
                                         onClick = { selected = reservation },
                                         modifier = Modifier
                                             .fillMaxWidth()

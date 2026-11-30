@@ -43,3 +43,29 @@ val Typography = Typography(
     labelMedium = lato(FontWeight.Bold, 12.sp, 16.sp),
     labelSmall = lato(FontWeight.Bold, 11.sp, 14.sp),
 )
+
+/**
+ * A copy of this typography with every style's font size and line height multiplied by [factor].
+ * Used for the accessibility font-size setting; it stacks with the Android system font scale.
+ */
+fun Typography.scaled(factor: Float): Typography {
+    if (factor == 1f) return this
+    fun TextStyle.s() = copy(fontSize = fontSize * factor, lineHeight = lineHeight * factor)
+    return Typography(
+        displayLarge = displayLarge.s(),
+        displayMedium = displayMedium.s(),
+        displaySmall = displaySmall.s(),
+        headlineLarge = headlineLarge.s(),
+        headlineMedium = headlineMedium.s(),
+        headlineSmall = headlineSmall.s(),
+        titleLarge = titleLarge.s(),
+        titleMedium = titleMedium.s(),
+        titleSmall = titleSmall.s(),
+        bodyLarge = bodyLarge.s(),
+        bodyMedium = bodyMedium.s(),
+        bodySmall = bodySmall.s(),
+        labelLarge = labelLarge.s(),
+        labelMedium = labelMedium.s(),
+        labelSmall = labelSmall.s(),
+    )
+}

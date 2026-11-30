@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.toastytraveltools.model.UserProfile
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.toastytraveltools.view.components.ToastyButton
 
 /**
  * "Create Profile" dialog shown the first time a device opens the app (no entrants/{deviceId}
@@ -121,7 +121,7 @@ fun FirstRunProfileDialog(deviceId: String) {
             }
         },
         confirmButton = {
-            Button(
+            ToastyButton(
                 shape = MaterialTheme.shapes.small,
                 onClick = {
                     nameError = validateName(name)

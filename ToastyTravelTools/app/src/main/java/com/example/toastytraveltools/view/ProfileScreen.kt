@@ -42,15 +42,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
@@ -83,6 +80,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Card
 import androidx.compose.runtime.mutableStateMapOf
 import com.example.toastytraveltools.model.LotteryInvite
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
+import com.example.toastytraveltools.view.theme.component
+import com.example.toastytraveltools.view.theme.componentScaled
 /**
  * ProfileScreen.kt
  *
@@ -307,6 +309,7 @@ fun deleteProfile(
  * @param onCreateLotteryClick Opens the create-lottery form, where one or more campsites can be picked.
  * @param onLotteryClick Opens a lottery's details page, given the lottery's id.
  * @param onManagerModeClick Opens the manager mode
+ * @param onAccessibilityClick Opens the accessibility settings.
  * @param lotteryRepository refers to the lotteryRepository and it's functions
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -326,6 +329,7 @@ fun ProfileScreen(
     onCreateLotteryClick: () -> Unit = {},
     onLotteryClick: (String) -> Unit = {},
     onManagerModeClick: () -> Unit = {},
+    onAccessibilityClick: () -> Unit = {},
     lotteryRepository: LotteryRepository? = null
 ) {
     var confirmDeleteProfile by remember { mutableStateOf(false) }
@@ -463,12 +467,12 @@ fun ProfileScreen(
                                     model = current.profileImageUrl,
                                     contentDescription = "Profile picture",
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(96.dp).clip(CircleShape)
+                                    modifier = Modifier.size(96.dp.component()).clip(CircleShape)
                                 )
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(96.dp)
+                                        .size(96.dp.component())
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.Center
@@ -481,7 +485,7 @@ fun ProfileScreen(
                             }
                         }
 
-                        TextButton(
+                        ToastyTextButton(
                             onClick = {
                                 photoPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -494,7 +498,7 @@ fun ProfileScreen(
 
 
                         if (current.profileImageUrl.isNotBlank()) {
-                            TextButton(
+                            ToastyTextButton(
                                 onClick = {
                                     uploadingPhoto = true
                                     removeProfileImage(
@@ -532,6 +536,7 @@ fun ProfileScreen(
                     ) {
                         Text("Notifications about lottery results", modifier = Modifier.weight(1f))
                         Switch(
+                            modifier = Modifier.componentScaled(),
                             checked = current.notificationsEnabled,
                             enabled = !togglingNotifications,
                             onCheckedChange = { enabled ->
@@ -551,7 +556,7 @@ fun ProfileScreen(
                         )
                     }
 
-                    Button(
+                    ToastyButton(
                         shape = MaterialTheme.shapes.small,
                         onClick = {
                             isViewingPolicy = true
@@ -561,7 +566,7 @@ fun ProfileScreen(
                         Text("View App Policy")
                     }
 
-                    Button(
+                    ToastyButton(
                         shape = MaterialTheme.shapes.small,
                         onClick = {
                             name = current.name
@@ -580,7 +585,7 @@ fun ProfileScreen(
 
                     Spacer(Modifier.padding(8.dp))
 
-                    OutlinedButton(
+                    ToastyOutlinedButton(
                         shape = MaterialTheme.shapes.small,
                         onClick = { confirmDeleteProfile = true },
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
@@ -624,7 +629,7 @@ fun ProfileScreen(
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
+                        ToastyOutlinedButton(
                             shape = MaterialTheme.shapes.small,
                             onClick = { isEditing = false },
                             enabled = !saving,
@@ -632,7 +637,7 @@ fun ProfileScreen(
                         ) {
                             Text("Cancel")
                         }
-                        Button(
+                        ToastyButton(
                             shape = MaterialTheme.shapes.small,
                             onClick = {
                                 nameError = validateName(name)
@@ -691,6 +696,14 @@ fun ProfileScreen(
                 }
             )
 
+
+            // Accessibility mode: colour-blind palette and text/button/component sizes
+            ToastySectionLabel("Accessibility")
+            ToastyNavRow(
+                title = "Accessibility mode",
+                subtitle = "Colour-blind mode, text, button and component size",
+                onClick = onAccessibilityClick
+            )
 
             // Hosting: Manager / Owner Mode entry
             ToastySectionLabel("Manager Dashboard")
@@ -795,7 +808,7 @@ fun ProfileHostingSection(
             )
         }
     }
-    OutlinedButton(
+    ToastyOutlinedButton(
         onClick = onAddCampsiteClick,
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.fillMaxWidth()
@@ -803,7 +816,7 @@ fun ProfileHostingSection(
         Text("List a campsite")
     }
     if (myCampsites.isNotEmpty()) {
-        Button(
+        ToastyButton(
             onClick = onCreateLotteryClick,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth()
@@ -923,14 +936,14 @@ fun LotteryInvitationsSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(
+                    ToastyOutlinedButton(
                         onClick = { onDecline(invite) },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Decline")
                     }
-                    Button(
+                    ToastyButton(
                         onClick = { onAccept(invite) },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.weight(1f)

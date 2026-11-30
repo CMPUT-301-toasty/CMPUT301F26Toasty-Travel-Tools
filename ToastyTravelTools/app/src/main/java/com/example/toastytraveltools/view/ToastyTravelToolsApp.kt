@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,9 +34,11 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.example.toastytraveltools.view.components.AdminGate
 import com.example.toastytraveltools.view.components.rememberIsAdmin
+import com.example.toastytraveltools.controller.AccessibilityPreferences
 import com.example.toastytraveltools.controller.CampsiteRepository
 import com.example.toastytraveltools.controller.LotteryRepository
 import com.example.toastytraveltools.controller.ReservationRepository
+import com.example.toastytraveltools.model.AccessibilitySettings
 import com.example.toastytraveltools.model.Lottery
 import com.example.toastytraveltools.model.Reservation
 import com.google.firebase.firestore.FirebaseFirestore
@@ -46,9 +49,14 @@ import com.google.firebase.firestore.FirebaseFirestore
  * profile dialog. Admin routes are wrapped in [AdminGate].
  *
  * @param notificationsAllowed whether the user granted notification permission
+ * @param accessibilityPreferences where the accessibility settings are stored. When null (tests),
+ *   the Accessibility screen keeps its changes in memory only.
  */
 @Composable
-fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
+fun ToastyTravelToolsApp(
+    notificationsAllowed: Boolean = true,
+    accessibilityPreferences: AccessibilityPreferences? = null,
+) {
 
     val context = LocalContext.current
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
@@ -383,8 +391,31 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 onCreateLotteryClick = { navController.navigate("owner_create_lottery") },
                 onLotteryClick = { lotteryId -> navController.navigate("lottery/$lotteryId") },
                 onManagerModeClick = { navController.navigate("owner_sites") },
+                onAccessibilityClick = { navController.navigate("accessibility") },
                 lotteryRepository = lotteryRepository
             )
+        }
+
+        // Accessibility mode, opened from Profile
+        composable("accessibility") {
+            val prefs = accessibilityPreferences
+            if (prefs != null) {
+                val settings by prefs.settings.collectAsState()
+                AccessibilityScreen(
+                    settings = settings,
+                    onSettingsChange = { next -> prefs.update { next } },
+                    onReset = { prefs.reset() },
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                var settings by remember { mutableStateOf(AccessibilitySettings()) }
+                AccessibilityScreen(
+                    settings = settings,
+                    onSettingsChange = { settings = it },
+                    onReset = { settings = AccessibilitySettings() },
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
 
         // shown after the entrant cancels a reservation

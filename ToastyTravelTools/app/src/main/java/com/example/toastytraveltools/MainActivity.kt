@@ -7,9 +7,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.toastytraveltools.controller.AccessibilityPreferences
 import com.example.toastytraveltools.view.LotteryNotifier
 import com.example.toastytraveltools.view.theme.ToastyTravelToolsTheme
 import com.example.toastytraveltools.view.ToastyTravelToolsApp
@@ -33,9 +35,16 @@ class MainActivity : ComponentActivity() {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        // accessibility settings live on the device; the theme re-renders when they change
+        val accessibilityPreferences = AccessibilityPreferences(applicationContext)
+
         setContent {
-            ToastyTravelToolsTheme {
-                ToastyTravelToolsApp(notificationsAllowed = notificationsAllowed)
+            val accessibility by accessibilityPreferences.settings.collectAsState()
+            ToastyTravelToolsTheme(accessibility = accessibility) {
+                ToastyTravelToolsApp(
+                    notificationsAllowed = notificationsAllowed,
+                    accessibilityPreferences = accessibilityPreferences
+                )
             }
         }
         android.util.Log.d(

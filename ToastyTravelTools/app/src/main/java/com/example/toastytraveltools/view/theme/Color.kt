@@ -39,3 +39,29 @@ val BrickLight = Color(0xFFF2B4A9)
 val BrickOn = Color(0xFF5A1810)
 val BrickContainerDark = Color(0xFF7A2E26)
 val BrickOnContainerDark = Color(0xFFFADAD4)
+
+// Colour-blind palettes (accessibility mode). Based on Okabe-Ito hues.
+// WCAG contrast ratios are noted next to each pair; all meet AA (4.5:1).
+
+// Red-green safe (protanopia / deuteranopia): blue primary, orange error.
+val CbBlue = Color(0xFF1F4E8C)            // white on it 8.3:1, on Cream 7.6:1
+val CbBlueContainer = Color(0xFFDCE7F5)   // CbBlue on it 6.7:1
+val CbNavy = Color(0xFF163A66)            // white on it 11.5:1
+val CbOrange = Color(0xFFA84300)          // white on it 6.1:1, on Cream 5.6:1
+val CbOrangeContainer = Color(0xFFFBE3D2) // CbOrangeDeep on it 6.5:1
+val CbOrangeDeep = Color(0xFF8A3600)
+val CbBlueLight = Color(0xFFA9C7EE)       // CbBlueOn on it 8.9:1, on NightBackground 10.2:1
+val CbBlueOn = Color(0xFF0B2545)
+val CbNavyLight = Color(0xFFC6D9F2)       // CbBlueOn on it 10.7:1
+val CbNavyContainerDark = Color(0xFF22364F) // CbNavyLight on it 8.6:1
+val CbOrangeLight = Color(0xFFFFB27A)     // CbOrangeOn on it 8.0:1, on NightBackground 10.0:1
+val CbOrangeOn = Color(0xFF4A1F00)
+val CbOrangeOnContainerDark = Color(0xFFFFE3CF) // on CbOrangeDeep 6.6:1
+
+// Slate secondary, used by both modes: clay reads like the error colour under either deficiency.
+val CbSlate = Color(0xFF46525E)           // white on it 8.0:1, on Cream 7.3:1
+val CbSlateContainer = Color(0xFFE4E8ED)  // CbSlate on it 6.5:1
+val CbSlateLight = Color(0xFFB9C3CE)      // CbSlateOn on it 8.6:1, on NightBackground 9.9:1
+val CbSlateOn = Color(0xFF1E262E)
+val CbSlateContainerDark = Color(0xFF3A444E) // CbSlateOnContainerDark on it 7.9:1
+val CbSlateOnContainerDark = Color(0xFFE0E6EC)

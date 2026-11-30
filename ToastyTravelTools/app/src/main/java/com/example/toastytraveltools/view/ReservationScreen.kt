@@ -40,10 +40,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -55,7 +53,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -88,6 +85,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import java.util.Date
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
+import com.example.toastytraveltools.view.theme.component
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 
 /**
  * Loads every reservation whose "entrant_id" is [entrantId].
@@ -285,7 +289,7 @@ fun ReservationScreen (
             title = { Text("Something went wrong") },
             text = { Text(datesError ?: "") },
             confirmButton = {
-                TextButton(onClick = { showClaimDialog = false }) {
+                ToastyTextButton(onClick = { showClaimDialog = false }) {
                     Text("Close")
                 }
             }
@@ -305,13 +309,13 @@ fun ReservationScreen (
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showClaimDialog = false }) {
+                ToastyTextButton(onClick = { showClaimDialog = false }) {
                     Text("Close")
                 }
             },
             dismissButton = {
                 // none of the dates work, so let them turn the reservation down here too
-                TextButton(onClick = { askToDecline(lotteryToClaim) }) {
+                ToastyTextButton(onClick = { askToDecline(lotteryToClaim) }) {
                     Text("Decline reservation", color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -447,7 +451,7 @@ fun ReservationScreen (
                 }
             },
             confirmButton = {
-                TextButton(
+                ToastyTextButton(
                     enabled = !declining,
                     onClick = {
                         declining = true
@@ -478,7 +482,7 @@ fun ReservationScreen (
                 }
             },
             dismissButton = {
-                TextButton(
+                ToastyTextButton(
                     enabled = !declining,
                     onClick = {
                         showDeclineConfirm = false
@@ -499,7 +503,7 @@ fun ReservationScreen (
             title = { Text("Reservation declined") },
             text = { Text(declinedText) },
             confirmButton = {
-                TextButton(onClick = { declinedMessage = null }) {
+                ToastyTextButton(onClick = { declinedMessage = null }) {
                     Text("OK")
                 }
             }
@@ -532,7 +536,7 @@ fun ReservationScreen (
                 )
             },
             confirmButton = {
-                TextButton(
+                ToastyTextButton(
                     onClick = {
                         cancelReservation(
                             reservationId = toCancel.id,
@@ -556,7 +560,7 @@ fun ReservationScreen (
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selected = null }) {
+                ToastyTextButton(onClick = { selected = null }) {
                     Text("Keep it")
                 }
             }
@@ -574,7 +578,7 @@ fun ReservationScreen (
         bottomBar = {
             Column {
                 if (claimable.isNotEmpty()) {
-                    Button(
+                    ToastyButton(
                         onClick = {
                             // always start on the campsite list, it has the decline button
                             chosenCampsite = null
@@ -617,9 +621,9 @@ fun ReservationScreen (
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                ToastyButton(
                     onClick = { active_clicked = true },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { this.selected = active_clicked },
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(
@@ -627,12 +631,14 @@ fun ReservationScreen (
                         contentColor = if (active_clicked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
-                    Text("Active")
+                    // a check mark and bold text mark the chosen tab without relying on colour
+                    if (active_clicked) Text("✓ ", modifier = Modifier.clearAndSetSemantics {})
+                    Text("Active", fontWeight = if (active_clicked) FontWeight.Bold else FontWeight.Normal)
                 }
 
-                Button(
+                ToastyButton(
                     onClick = { active_clicked = false },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { this.selected = !active_clicked },
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     shape = MaterialTheme.shapes.small,
                     colors = ButtonDefaults.buttonColors(
@@ -640,7 +646,9 @@ fun ReservationScreen (
                         contentColor = if (!active_clicked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 ) {
-                    Text("Past")
+                    // a check mark and bold text mark the chosen tab without relying on colour
+                    if (!active_clicked) Text("✓ ", modifier = Modifier.clearAndSetSemantics {})
+                    Text("Past", fontWeight = if (!active_clicked) FontWeight.Bold else FontWeight.Normal)
                 }
             }
 
@@ -675,7 +683,7 @@ fun ReservationScreen (
                                     }",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
-                                OutlinedButton(
+                                ToastyOutlinedButton(
                                     onClick = { onMessageClick(reservation.id) },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -685,7 +693,7 @@ fun ReservationScreen (
                                     Text("Message owner")
                                 }
                                 if (active_clicked) {
-                                    Button(
+                                    ToastyButton(
                                         onClick = { selected = reservation },
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = ButtonDefaults.buttonColors(
@@ -752,7 +760,7 @@ fun ChooseCampsiteDialog(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             if (available) {
-                                Button(
+                                ToastyButton(
                                     onClick = { onChoose(campsite) },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -775,12 +783,12 @@ fun ChooseCampsiteDialog(
         },
         confirmButton = {
             // changed their mind or none of the campsites work for them
-            TextButton(onClick = onDecline) {
+            ToastyTextButton(onClick = onDecline) {
                 Text("Decline reservation", color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            ToastyTextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
         }
@@ -890,7 +898,7 @@ fun CampsiteRulesDialog(
         height = height,
         onDismiss = onBack,
         confirmButton = {
-            TextButton(
+            ToastyTextButton(
                 enabled = canConfirmReservation(rules, checked),
                 onClick = onAccept,
                 modifier = Modifier.testTag("acceptRulesButton")
@@ -899,7 +907,7 @@ fun CampsiteRulesDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onBack) { Text("Back") }
+            ToastyTextButton(onClick = onBack) { Text("Back") }
         }
     ) {
         Text(
@@ -940,7 +948,7 @@ fun ReservationRecapDialog(
         height = height,
         onDismiss = { if (!claiming) onBack() },
         confirmButton = {
-            TextButton(
+            ToastyTextButton(
                 enabled = !claiming,
                 onClick = onConfirm,
                 modifier = Modifier.testTag("confirmReservationButton")
@@ -949,7 +957,7 @@ fun ReservationRecapDialog(
             }
         },
         dismissButton = {
-            TextButton(enabled = !claiming, onClick = onBack) { Text("Back") }
+            ToastyTextButton(enabled = !claiming, onClick = onBack) { Text("Back") }
         }
     ) {
         Column(
@@ -1039,7 +1047,7 @@ fun ClaimSpotDialog(
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(
+            ToastyTextButton(
                 modifier = Modifier.testTag("claimNextButton"),
                 onClick = {
                     val start = selectedStart
@@ -1076,7 +1084,7 @@ fun ClaimSpotDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            ToastyTextButton(onClick = onDismiss) {
                 Text("Back")
             }
         }
@@ -1191,7 +1199,7 @@ private fun MonthRangePicker(
         ) {
             IconButton(
                 onClick = { monthIndex-- },
-                modifier = Modifier.semantics { contentDescription = "Previous month" }
+                modifier = Modifier.size(40.dp.component()).semantics { contentDescription = "Previous month" }
             ) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
             Text(
                 text = monthLabel,
@@ -1202,7 +1210,7 @@ private fun MonthRangePicker(
             )
             IconButton(
                 onClick = { monthIndex++ },
-                modifier = Modifier.semantics { contentDescription = "Next month" }
+                modifier = Modifier.size(40.dp.component()).semantics { contentDescription = "Next month" }
             ) { Text("›", style = MaterialTheme.typography.headlineMedium) }
         }
 

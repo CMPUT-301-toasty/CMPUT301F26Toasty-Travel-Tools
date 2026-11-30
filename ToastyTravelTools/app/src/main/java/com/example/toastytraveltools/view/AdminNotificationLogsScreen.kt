@@ -12,7 +12,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,6 +28,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.example.toastytraveltools.view.components.ToastyTextButton
 
 private data class NotificationLog(
     val id: String,
@@ -93,7 +93,7 @@ fun AdminNotificationLogsScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text("Notification Logs") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
+                    ToastyTextButton(onClick = onBack) {
                         Text("Back")
                     }
                 }

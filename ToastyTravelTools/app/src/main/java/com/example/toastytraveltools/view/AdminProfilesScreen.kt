@@ -20,6 +20,9 @@ import com.google.android.gms.tasks.Tasks
 import com.example.toastytraveltools.controller.CampsiteRepository
 import com.example.toastytraveltools.model.Campsite
 import com.google.firebase.storage.FirebaseStorage
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
 /** The lottery id lists an entrant can appear on. */
 private val ENTRANT_LIST_FIELDS = listOf("waitlist", "winners", "notifiedWinners", "notifiedLosers")
 
@@ -299,7 +302,7 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text("User Profiles") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
+                    ToastyTextButton(onClick = onBack) {
                         Text("Back")
                     }
                 }
@@ -380,7 +383,7 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                                             modifier = Modifier.height(8.dp)
                                         )
 
-                                        Button(
+                                        ToastyButton(
                                             shape = MaterialTheme.shapes.small,
                                             onClick = {
                                                 selectedProfile = profile
@@ -419,7 +422,7 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    OutlinedButton(
+                    ToastyOutlinedButton(
                         shape = MaterialTheme.shapes.small,
                         onClick = {
                             selectedProfile = null
@@ -435,7 +438,7 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                     if (profile.role.equals("entrant", ignoreCase = true)) {
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
+                        ToastyButton(
                             shape = MaterialTheme.shapes.small,
                             onClick = {
                                 deleteError = null
@@ -455,7 +458,7 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                     if (profile.role.equals("owner", ignoreCase = true)) {
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
+                        ToastyButton(
                             shape = MaterialTheme.shapes.small,
                             onClick = {
                                 deleteError = null
@@ -515,7 +518,7 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(
+                ToastyTextButton(
                     enabled = !isDeleting,
                     onClick = {
                         isDeleting = true
@@ -561,7 +564,7 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                 }
             },
             dismissButton = {
-                TextButton(
+                ToastyTextButton(
                     enabled = !isDeleting,
                     onClick = {
                         showDeleteConfirmation = false

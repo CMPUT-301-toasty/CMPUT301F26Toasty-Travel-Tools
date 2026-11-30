@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -56,8 +55,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -81,6 +78,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.core.graphics.createBitmap
 import kotlin.experimental.and
 import kotlin.experimental.xor
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
+import com.example.toastytraveltools.view.theme.button
 
 
 /**
@@ -207,7 +208,7 @@ fun CampsiteDetailsScreen(
     ) {
         // first we display the details
         // image, name, location, rating, max occupancy, description, address
-        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+        ToastyTextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
             Text("Back")
         }
         Text(
@@ -311,7 +312,7 @@ fun CampsiteDetailsScreen(
                 if (r.reviewScore == null) {
                     Log.d("ReviewsDebug2", "I don't have a review")
                     if (reviewing == false) {
-                        OutlinedButton(
+                        ToastyOutlinedButton(
                             shape = MaterialTheme.shapes.small,
                             onClick = { reviewing = true },
                             modifier = Modifier.fillMaxWidth()
@@ -343,7 +344,7 @@ fun CampsiteDetailsScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         placeholder = { Text("Leave a review (Optional)") }
                                     )
-                                    OutlinedButton(
+                                    ToastyOutlinedButton(
                                         shape = MaterialTheme.shapes.small,
                                         onClick =
                                             {
@@ -459,7 +460,7 @@ fun CampsiteDetailsScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedButton(
+                            ToastyOutlinedButton(
                                 shape = MaterialTheme.shapes.small,
                                 onClick = {
                                     FirebaseFirestore.getInstance()
@@ -484,7 +485,7 @@ fun CampsiteDetailsScreen(
                 else {
                     // the owner can cap the waitlist; the join itself re-checks the cap in a transaction
                     val waitlistFull = waitlistPlacesLeft(snapshot_lottery) == 0
-                    Button(
+                    ToastyButton(
                         shape = MaterialTheme.shapes.small,
                         enabled = !waitlistFull,
                         onClick = {
@@ -550,12 +551,12 @@ fun CampsiteDetailsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
-                    Button(
+                    ToastyButton(
                         shape = MaterialTheme.shapes.small,
                         onClick = {qrCodeBool = true},
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .height(36.dp.button())
                     ) {
                         Text(
                             text = "Display QR Code",
@@ -655,11 +656,11 @@ fun CampsiteDetailsScreen(
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             contentAlignment = Alignment.BottomEnd
                         ) {
-                            Button(
+                            ToastyButton(
                                 shape = MaterialTheme.shapes.small,
                                 onClick = { reviewing = true },
                                 modifier = Modifier
-                                    .height(36.dp)
+                                    .height(36.dp.button())
                             ) {
                                 Text(
                                     text = "Edit",
@@ -693,7 +694,7 @@ fun CampsiteDetailsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = { Text("Leave a review (Optional)") }
                             )
-                            OutlinedButton(
+                            ToastyOutlinedButton(
                                 shape = MaterialTheme.shapes.small,
                                 onClick =
                                     {

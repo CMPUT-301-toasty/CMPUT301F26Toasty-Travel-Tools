@@ -14,10 +14,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.example.toastytraveltools.controller.ReservationRepository
 import com.example.toastytraveltools.model.Reservation
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
 
 /**
  * Lets an admin see every rating and written review left on campsites,
@@ -74,7 +74,7 @@ fun AdminReviewsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                ToastyTextButton(onClick = {
                     errorMessage = null
                     if (isRating) {
                         reservationRepository.removeRating(
@@ -93,7 +93,7 @@ fun AdminReviewsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRemoval = null }) { Text("Cancel") }
+                ToastyTextButton(onClick = { pendingRemoval = null }) { Text("Cancel") }
             }
         )
     }
@@ -103,7 +103,7 @@ fun AdminReviewsScreen(
             TopAppBar(
                 title = { Text("Reviews") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    ToastyTextButton(onClick = onBack) { Text("Back") }
                 }
             )
         }
@@ -173,7 +173,7 @@ fun AdminReviewsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (review.reviewScore != null) {
-                                    OutlinedButton(
+                                    ToastyOutlinedButton(
                                         shape = MaterialTheme.shapes.small,
                                         onClick = { pendingRemoval = review to "rating" },
                                         modifier = Modifier.weight(1f),
@@ -185,7 +185,7 @@ fun AdminReviewsScreen(
                                     }
                                 }
                                 if (hasText) {
-                                    OutlinedButton(
+                                    ToastyOutlinedButton(
                                         shape = MaterialTheme.shapes.small,
                                         onClick = { pendingRemoval = review to "review" },
                                         modifier = Modifier.weight(1f),

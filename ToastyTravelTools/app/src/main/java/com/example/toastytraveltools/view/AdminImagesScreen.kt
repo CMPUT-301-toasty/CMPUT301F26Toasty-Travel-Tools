@@ -33,6 +33,8 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
 /** One stored photo and the campsite it belongs to. */
 private data class CampsitePhoto(val campsite: Campsite, val url: String)
 
@@ -127,7 +129,7 @@ fun AdminImagesScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text("Admin Images") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
+                    ToastyTextButton(onClick = onBack) {
                         Text("Back")
                     }
                 }
@@ -179,7 +181,7 @@ fun AdminImagesScreen(onBack: () -> Unit) {
 
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                Button(
+                                ToastyButton(
                                     shape = MaterialTheme.shapes.small,
                                     onClick = { photoToRemove = photo },
                                     enabled = !isRemoving
@@ -204,7 +206,7 @@ fun AdminImagesScreen(onBack: () -> Unit) {
                 Text("Remove this image from ${photo.campsite.name}? The campsite and its other images will remain.")
             },
             confirmButton = {
-                Button(
+                ToastyButton(
                     shape = MaterialTheme.shapes.small,
                     onClick = { removeImage(photo) },
                     enabled = !isRemoving
@@ -213,7 +215,7 @@ fun AdminImagesScreen(onBack: () -> Unit) {
                 }
             },
             dismissButton = {
-                TextButton(
+                ToastyTextButton(
                     onClick = { photoToRemove = null },
                     enabled = !isRemoving
                 ) {

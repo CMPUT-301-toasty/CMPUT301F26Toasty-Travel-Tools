@@ -22,7 +22,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.toastytraveltools.view.components.ToastyTextButton
 
 /**
  * Trims each rule and drops blank ones, so only real rules get saved. Order is kept and
@@ -88,7 +88,7 @@ fun CampsiteRulesEditor(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("${index + 1}. $rule", modifier = Modifier.weight(1f))
-                TextButton(
+                ToastyTextButton(
                     enabled = enabled,
                     onClick = { onRulesChange(rules.filterIndexed { i, _ -> i != index }) },
                     modifier = Modifier.testTag("removeRule$index")
@@ -111,7 +111,7 @@ fun CampsiteRulesEditor(
                     .weight(1f)
                     .testTag("newRuleField")
             )
-            TextButton(
+            ToastyTextButton(
                 enabled = enabled && newRule.isNotBlank(),
                 onClick = { addRule() },
                 modifier = Modifier.testTag("addRuleButton")
