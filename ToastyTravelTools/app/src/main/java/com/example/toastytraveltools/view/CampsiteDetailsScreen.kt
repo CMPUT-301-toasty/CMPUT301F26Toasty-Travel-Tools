@@ -95,13 +95,13 @@ fun updateScore(campsite: Campsite){
                 }
             }
             Log.d("Debug", "${scoreTotal} & ${scoreCount}")
+            // no scores -> 0.0 (same rule as ReservationRepository), never 0/0 = NaN
+            val average = averageRating(reservations.mapNotNull { it.reviewScore })
             FirebaseFirestore.getInstance()
                 .collection("campsites")
                 .document(campsite.id)
-                .update("rating", scoreTotal.toDouble()/scoreCount.toDouble())
-            //Log.d("ReservationDebug", "scoreTotal:, ${scoreTotal}")
-            //Log.d("ReservationDebug", "scoreTotal:, ${scoreCount}")
-            campsite.rating = scoreTotal.toDouble()/scoreCount.toDouble()
+                .update("rating", average)
+            campsite.rating = average
         }
         .addOnFailureListener {  }
 }
@@ -124,6 +124,8 @@ fun CampsiteDetailsScreen(
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
     var reservations by remember { mutableStateOf(listOf<Reservation>()) }
     var campsiteRating by remember { mutableDoubleStateOf(0.0) }
+    // number of scored reviews; null until loaded
+    var reviewCount by remember { mutableStateOf<Int?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
 
@@ -159,6 +161,15 @@ fun CampsiteDetailsScreen(
 
     }
     updateScore(snapshot_campsite) //ensure accurate rating before opening campsite
+    // count scored reviews so the rating card can say "No reviews"; recount when the rating changes
+    LaunchedEffect(snapshot_campsite.name, campsiteRating) {
+        loadCampsiteReviews(
+            entrantId = deviceId,
+            campsite = snapshot_campsite,
+            onResult = { list -> reviewCount = list.count { it.reviewScore != null } },
+            onError = { reviewCount = null }
+        )
+    }
     // Instagram-style ownership: the device that listed the campsite owns it
     val isOwner = isCampsiteOwner(snapshot_campsite.ownerId, deviceId)
     Column(
@@ -232,8 +243,7 @@ fun CampsiteDetailsScreen(
                         style = MaterialTheme.typography.labelMedium
                     )
                     Text(
-                        //text = "${snapshot_campsite.rating}",
-                        text = "$campsiteRating",
+                        text = ratingLabel(campsiteRating, reviewCount),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
