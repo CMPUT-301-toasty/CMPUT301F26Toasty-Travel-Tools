@@ -38,6 +38,7 @@ fun OwnerLotteriesScreen(
     myCampsites: List<Campsite>,
     onLotteryClick: (String) -> Unit,
     onCreateLotteryClick: () -> Unit,
+    onSentNotificationsClick: () -> Unit = {},
     onSwitchToEntrantMode: () -> Unit = {},
     onSitesClick: () -> Unit = {},
     onLotteriesClick: () -> Unit = {},
@@ -64,6 +65,9 @@ fun OwnerLotteriesScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = onSentNotificationsClick) {
+                        Text("Sent Notifications")
+                    }
                     TextButton(onClick = onSwitchToEntrantMode) {
                         Text("← Entrant Mode")
                     }
