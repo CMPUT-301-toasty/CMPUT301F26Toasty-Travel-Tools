@@ -1,5 +1,6 @@
 package com.example.toastytraveltools
 
+import android.util.Log
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.*
@@ -17,6 +18,8 @@ import com.example.toastytraveltools.view.SearchScreen
 import com.example.toastytraveltools.view.components.AdminGate
 import com.example.toastytraveltools.view.components.MainTab
 import com.example.toastytraveltools.view.components.ToastyMainBottomBar
+import com.example.toastytraveltools.view.generateQrCode
+import com.google.zxing.BinaryBitmap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,6 +27,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 
 /**
  * UI tests for the single-app flow (no User/Owner/Admin modes).
@@ -242,6 +248,47 @@ class UITests {
         assertTrue(deleted)
         composeTestRule.onNodeWithText("Delete campsite?").assertDoesNotExist()
     }
+    // ---- QR Code generator ----
+    @Test
+    fun verifyQRCodeGenerator(){
+        val bits = IntArray(625)
+        val campSiteIds = mutableListOf<String>(
+            "xHT7dAXc29dvLAl3wWAy",
+            "zh61vEFH3WLFwyZPPimj",
+            "yqmhwf8WnL1BemoCqsPx",
+            "y93gUgZrK7t1eri0M2vL",
+            "y2ogs7vIrVtIid2MwT5A",
+            "wucb1Dz1ejGC8DCZSFp4",
+            "fDZyBC0inuhJbAd51hd8",
+            "dE23Py1QJZwzyQbvvpN7",
+            "a1KtcgYZUYgzf1odTEjg",
+            "WPdMtRNi6TJib2px7g6j",
+            "VFmuxadQZf04avp6cTS1",
+            "Sws3dIlm7tXaLV3GKijh",
+            "QxMpgjxmSMixBqho340O",
+            "G8CA53kQ6TuCTSPe6BFl",
+            "FJcxM3RTo5vWwmAECMct",
+            "BJkBg9PcPABt1Cydpewa",
+            "BCIF07X22nSkw7njINLk",
+            "AC7JDimIUY32HJvJJM03",
+            "0E430jg7t9LYTzLdRpCQ"
+        )
+        for (i in campSiteIds) {
+            generateQrCode(i).getPixels(bits, 0, 25, 0, 0, 25, 25)
+            assertEquals(
+                i, MultiFormatReader().decode(
+                    BinaryBitmap(
+                        HybridBinarizer(
+                            RGBLuminanceSource(
+                                25, 25, bits
+                            )
+                        )
+                    )
+                ).text
+            ) //uses zxing's decoder to verify
+        }
+    }
+
 
     // ---- Create lottery ----
 
