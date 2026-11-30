@@ -1061,15 +1061,18 @@ fun qrCodeModules(campsiteId: String): List<Boolean> {
     Log.d("QRCodeDebug", "generatorPolynomial: ${generatorPolynomial})")
     var leadingByte: Int
     for (i in 0..21){
-        if (buffer[i].toInt() < 0){ //ensure no operation when lead buffer is 0
-            leadingByte = logTable[(256 + buffer[i].toInt())]
-        } else {
-            leadingByte = logTable[(buffer[i].toInt())]
+        if(buffer[i].toInt() != 0) {
+            if (buffer[i].toInt() < 0) {
+                leadingByte = logTable[(256 + buffer[i].toInt())]
+            } else {
+                leadingByte = logTable[(buffer[i].toInt())]
+            }
+            for (j in i..22 + i) { //xor the gen polynomials
+                buffer[j] =
+                    expTable[(logTable[generatorPolynomial[j - i]] + leadingByte) % 255].toByte() xor buffer[j]
+            }
+            Log.d("QRCodeDebug", "Iteration: ${i} buffer: ${buffer})")
         }
-        for (j in i..22+i){ //xor the gen polynomials
-            buffer[j] = expTable[(logTable[generatorPolynomial[j-i]] + leadingByte) % 255].toByte() xor buffer[j]
-        }
-        //Log.d("QRCodeDebug", "Iteration: ${i} buffer: ${buffer})")
     }
     Log.d("QRCodeDebug", "Xor-ed buffer: ${buffer})")
     for (i in 0..21){
@@ -1198,5 +1201,6 @@ fun displayQrCode(campsiteId: String){
             .fillMaxHeight(),
         filterQuality = FilterQuality.None
     )
+    //Log.d("QRCodeDebug", "---------------------------------------------------------------------------------------------------------------------")
 
 }
