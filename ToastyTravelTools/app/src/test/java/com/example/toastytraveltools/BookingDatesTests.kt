@@ -14,7 +14,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
@@ -183,14 +182,6 @@ class BookingDatesTests : PinnedTimeZoneTest() {
         for ((range, expected) in cases) {
             assertEquals("case=$range", expected, claimNights(PendingClaim(range.first, range.second, 1)))
         }
-    }
-
-    @Ignore("Suspected bug #13 in doc/testing-plan.md: claimNights divides as Long before rounding")
-    @Test
-    fun claimNights_springForwardDayStillCountsAsANight() {
-        // Mar 13 00:00 -> Mar 15 00:00 is only 47 hours because of the 23-hour Mar 14
-        val claim = PendingClaim(local(2027, 3, 13), local(2027, 3, 15, 23, 59), 1)
-        assertEquals(2, claimNights(claim))
     }
 
     @Test

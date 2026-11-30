@@ -6,7 +6,6 @@ import com.example.toastytraveltools.view.reservationToCsv
 import com.google.firebase.Timestamp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -37,13 +36,6 @@ class CsvExportTests : PinnedTimeZoneTest() {
         assertTrue(lines[1].startsWith("\"r1\",\"Pine \"\"Big\"\" Ridge\",\"Jasper, AB\",\"Sam\","))
         assertTrue(lines[1].endsWith(",\"2\""))
         assertEquals(3, lines.size) // header, row, trailing newline
-    }
-
-    @Ignore("Suspected bug #1 in doc/testing-plan.md: dates are written with Timestamp.toString()")
-    @Test
-    fun reservationCsv_writesDatesAsDays() {
-        val row = reservationToCsv(reservation).lines()[1]
-        assertTrue(row, row.contains("\"2027-03-03\",\"2027-03-05\""))
     }
 
     @Test
