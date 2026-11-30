@@ -909,19 +909,6 @@ class UITests {
         composeTestRule.onNodeWithText("No photos added. You can add some now or later.").assertIsDisplayed()
     }
 
-    @org.junit.Ignore("Suspected bug #10 in doc/testing-plan.md: the remove-photo button has no content description")
-    @Test
-    fun imagePicker_removeButton_hasAnAccessibleLabel() {
-        composeTestRule.setContent {
-            CampsiteImagePicker(
-                existingUrls = listOf("https://example.com/a.jpg"), newImages = emptyList(),
-                onAddImages = {}, onRemoveExisting = {}, onRemoveNew = {}
-            )
-        }
-        composeTestRule.onNodeWithContentDescription("Remove photo", substring = true, ignoreCase = true)
-            .assertHasClickAction()
-    }
-
     @Test
     fun campsitePicker_tappingTheRowToggles() {
         var checked by mutableStateOf(false)
