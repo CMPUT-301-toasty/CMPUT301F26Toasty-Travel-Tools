@@ -78,6 +78,11 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import com.google.firebase.storage.FirebaseStorage
+import com.example.toastytraveltools.controller.LotteryRepository
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Card
+import androidx.compose.runtime.mutableStateMapOf
+import com.example.toastytraveltools.model.LotteryInvite
 /**
  * ProfileScreen.kt
  *
@@ -284,6 +289,8 @@ fun deleteProfile(
  * @param onAdminClick Opens the admin dashboard.
  * @param onCreateLotteryClick Opens the create-lottery form, where one or more campsites can be picked.
  * @param onLotteryClick Opens a lottery's details page, given the lottery's id.
+ * @param onManagerModeClick Opens the manager mode
+ * @param lotteryRepository refers to the lotteryRepository and it's functions
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -301,7 +308,8 @@ fun ProfileScreen(
     onAdminClick: () -> Unit = {},
     onCreateLotteryClick: () -> Unit = {},
     onLotteryClick: (String) -> Unit = {},
-    onManagerModeClick: () -> Unit = {}
+    onManagerModeClick: () -> Unit = {},
+    lotteryRepository: LotteryRepository? = null
 ) {
     var confirmDeleteProfile by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<UserProfile?>(null) }
@@ -361,6 +369,17 @@ fun ProfileScreen(
                 }
             }
         onDispose { registration.remove() }
+    }
+
+    // invitations from other owners to join their lotteries; answered ones drop out automatically
+    var myInvites by remember { mutableStateOf<List<LotteryInvite>>(emptyList()) }
+    DisposableEffect(userId, lotteryRepository) {
+        val registration = lotteryRepository?.listenToMyInvites(
+            ownerId = userId,
+            onResult = { myInvites = it },
+            onFailure = { message = "Could not load invitations: ${it.message}" }
+        )
+        onDispose { registration?.remove() }
     }
 
     LaunchedEffect(userId) {
@@ -636,6 +655,25 @@ fun ProfileScreen(
 
             }
             message?.let { Text(it) }
+            // invitations to co-host another owner's lottery
+            LotteryInvitationsSection(
+                invites = myInvites,
+                onAccept = { invite ->
+                    lotteryRepository?.acceptInvite(
+                        invite = invite,
+                        onSuccess = { message = "Invite accepted" },
+                        onFailure = { message = it.message ?: "Could not accept invite" }
+                    )
+                },
+                onDecline = { invite ->
+                    lotteryRepository?.declineInvite(
+                        inviteId = invite.id,
+                        onSuccess = { message = "Invite declined" },
+                        onFailure = { message = it.message ?: "Could not decline invite" }
+                    )
+                }
+            )
+
 
             // Hosting: Manager / Owner Mode entry
             ToastySectionLabel("Manager Dashboard")
@@ -704,6 +742,8 @@ fun ProfileScreen(
     }
 
 }
+
+
 
 /**
  * "My campsites" plus the owner entries on Profile. Tapping a campsite opens its Details
@@ -807,4 +847,71 @@ fun lotterySubtitle(lottery: Lottery, now: Timestamp = Timestamp.now()): String 
     val campsites = lottery.campsiteIds.size
         .takeIf { it > 1 }?.let { "$it campsites" }
     return listOfNotNull(status, window, campsites).joinToString(" · ")
+}
+
+/**
+ * Pending invitations from other owners to add campsites to their lottery.
+ * Shows nothing when there are none. Each invite can be accepted or declined;
+ * once answered it disappears from the list.
+ *
+ * @param invites pending invites addressed to this user
+ * @param onAccept called when the user accepts an invite
+ * @param onDecline called when the user declines an invite
+ */
+@Composable
+fun LotteryInvitationsSection(
+    invites: List<LotteryInvite>,
+    onAccept: (LotteryInvite) -> Unit,
+    onDecline: (LotteryInvite) -> Unit
+) {
+    if (invites.isEmpty()) return
+
+    // inviter id -> name, filled in as each profile loads
+    val names = remember { mutableStateMapOf<String, String>() }
+    LaunchedEffect(invites) {
+        invites.map { it.fromOwnerId }.distinct().filter { it !in names }.forEach { ownerId ->
+            loadProfile(
+                userId = ownerId,
+                onResult = { names[ownerId] = it.name.ifBlank { "An owner" } },
+                onError = { names[ownerId] = "An owner" }
+            )
+        }
+    }
+
+    ToastySectionLabel("Lottery invitations")
+    invites.forEach { invite ->
+        Card(
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "${names[invite.fromOwnerId] ?: "Someone"} invited you to add your campsites to their lottery",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onDecline(invite) },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Decline")
+                    }
+                    Button(
+                        onClick = { onAccept(invite) },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Accept")
+                    }
+                }
+            }
+        }
+    }
 }

@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -61,6 +63,10 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Locale
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.mutableStateListOf
+
 
 /** Where a lottery's registration period is relative to [now]. */
 enum class RegistrationState { NOT_STARTED, OPEN, CLOSED }
@@ -119,6 +125,8 @@ fun LotteryDetailsScreen(
     var lottery by remember { mutableStateOf<Lottery?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var showInvite by remember { mutableStateOf(false)}
+    var showManageCampsites by remember { mutableStateOf(false) }
 
     DisposableEffect(lotteryId) {
         val registration = lotteryRepository.listenToLottery(
@@ -259,6 +267,17 @@ fun LotteryDetailsScreen(
 
         // pinned to the bottom of the screen; only the lottery's owner can edit it
         if (isCampsiteOwner(current.ownerId, deviceId)) {
+            if(current.status != "drawn") {
+                OutlinedButton(
+                    onClick = { showInvite = true },
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                ) {
+                    Text("Invite Owners")
+                }
+            }
             Button(
                 onClick = { onEditLottery(current.id) },
                 shape = MaterialTheme.shapes.small,
@@ -268,6 +287,35 @@ fun LotteryDetailsScreen(
             ) {
                 Text("Edit lottery")
             }
+        }
+        // co-owners (accepted an invite) can add or remove their own campsites before the draw
+        if (deviceId in current.coOwnerIds && current.status != "drawn") {
+            Button(
+                onClick = { showManageCampsites = true },
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+            ) {
+                Text("Manage my campsites")
+            }
+        }
+        if (showInvite) {
+            InviteOwnersDialog(
+                lottery = current,
+                allCampsites = campsiteRepository.campsites,
+                myId = deviceId,
+                lotteryRepository = lotteryRepository,
+                onDismiss = { showInvite = false }
+            )
+        }
+        if (showManageCampsites) {
+            ManageMyCampsitesDialog(
+                lottery = current,
+                myCampsites = ownedCampsites(campsiteRepository.campsites, deviceId),
+                lotteryRepository = lotteryRepository,
+                onDismiss = { showManageCampsites = false }
+            )
         }
     }
 }
@@ -587,6 +635,207 @@ private fun WaitlistCard(
             }
         }
     }
+}
+
+@Composable
+private fun InviteOwnersDialog(
+    lottery: Lottery,
+    allCampsites: List<Campsite>,
+    myId: String,
+    lotteryRepository: LotteryRepository,
+    onDismiss: () -> Unit
+) {
+    val owners = allCampsites
+        .map { it.ownerId }
+        .filter { it.isNotBlank() && it != myId}
+        .distinct()
+
+    val names = remember { mutableStateMapOf<String, String>() }
+    val sent = remember { mutableStateListOf<String>() }
+    var sendingId by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(owners) {
+        owners.filter { it !in names }.forEach { ownerId ->
+            loadProfile(
+                userId = ownerId,
+                onResult = { names[ownerId] = it.name.ifBlank { "Unnamed owner" } },
+                onError = { names[ownerId] = "Unknown owner" }
+            )
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Invite owners") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val errorMessage = error
+                if (errorMessage != null) {
+                    item {
+                        Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                if (owners.isEmpty()) {
+                    item {
+                        Text(
+                            text = if (allCampsites.isEmpty()) "Loading owners..."
+                            else "No other campsite owners to invite.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(owners) { ownerId ->
+                    val theirCampsites = ownedCampsites(allCampsites, ownerId)
+                        .joinToString(", ") { it.name }
+
+                    Card(
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = names[ownerId] ?: "Loading...",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (theirCampsites.isNotBlank()) {
+                                    Text(
+                                        text = theirCampsites,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if(ownerId in lottery.coOwnerIds) {
+                                Text("Co-host")
+                            }
+                            else if(ownerId in sent){
+                                Text("Invite sent")
+                            }
+                            else {
+                                Button(
+                                    onClick = {
+                                        sendingId = ownerId
+                                        error = null
+                                        lotteryRepository.sendInvite(
+                                            lotteryId = lottery.id,
+                                            fromOwnerId = myId,
+                                            toOwnerId = ownerId,
+                                            onSuccess = {
+                                                sent.add(ownerId)
+                                                sendingId = null
+                                            },
+                                            onFailure = {
+                                                error = it.message ?: "Could not send invite"
+                                                sendingId = null
+                                            }
+                                        )
+                                    },
+                                    enabled = sendingId == null,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text("Invite")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}
+
+/**
+ * Lets a co-owner choose which of their own campsites are in the lottery.
+ * Only their campsites are shown, so they can't change anyone else's.
+ *
+ * @param lottery the lottery they co-host
+ * @param myCampsites the co-owner's own campsites
+ * @param lotteryRepository used to save the change
+ * @param onDismiss closes the dialog
+ */
+@Composable
+private fun ManageMyCampsitesDialog(
+    lottery: Lottery,
+    myCampsites: List<Campsite>,
+    lotteryRepository: LotteryRepository,
+    onDismiss: () -> Unit
+) {
+    // which of my campsites are in the lottery right now, and which are ticked in the dialog
+    val alreadyIn = myCampsites.map { it.id }.filter { it in lottery.campsiteIds }
+    val selected = remember { mutableStateListOf<String>().apply { addAll(alreadyIn) } }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("Manage my campsites") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val errorMessage = error
+                if (errorMessage != null) {
+                    item { Text(errorMessage, color = MaterialTheme.colorScheme.error) }
+                }
+                if (myCampsites.isEmpty()) {
+                    item {
+                        Text(
+                            text = "List a campsite first to add it to this lottery.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(myCampsites) { site ->
+                    val checked = site.id in selected
+                    CampsitePickerRow(site = site, checked = checked) {
+                        if (checked) selected.remove(site.id) else selected.add(site.id)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !saving,
+                onClick = {
+                    val toAdd = selected.filter { it !in alreadyIn }
+                    val toRemove = alreadyIn.filter { it !in selected }
+                    if (toAdd.isEmpty() && toRemove.isEmpty()) {
+                        onDismiss()
+                        return@TextButton
+                    }
+                    saving = true
+                    error = null
+                    lotteryRepository.updateMyCampsites(
+                        lotteryId = lottery.id,
+                        toAdd = toAdd,
+                        toRemove = toRemove,
+                        onSuccess = { onDismiss() },
+                        onFailure = {
+                            saving = false
+                            error = it.message ?: "Could not save your campsites"
+                        }
+                    )
+                }
+            ) {
+                Text(if (saving) "Saving..." else "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
