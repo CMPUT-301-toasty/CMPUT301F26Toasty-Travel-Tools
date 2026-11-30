@@ -23,6 +23,7 @@ import com.google.firebase.firestore.DocumentId
  * @property campsiteIds IDs of the campsites in that specific lottery
  * @property lotteryName display name of the lottery
  * @property ownerId user ID of the campsite owner
+ * @property coOwnerIds user IDs of other campsite owners who accepted an invite to this lottery
  * @property registrationStart when the entrants can begin joining
  * @property registrationEnd when registration stops
  * @property bookingStartDate first date when booking starts
@@ -38,6 +39,7 @@ data class Lottery(
     var campsiteIds: List<String> = emptyList(),
     val lotteryName: String = "",
     var ownerId: String = "",
+    var coOwnerIds: List<String> = emptyList(),
     var registrationStart: Timestamp? = null,
     var registrationEnd: Timestamp? = null,
     var bookingStartDate: Timestamp? = null,
