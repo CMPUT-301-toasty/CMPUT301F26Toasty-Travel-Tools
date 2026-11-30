@@ -26,6 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.toastytraveltools.view.components.ToastyNavRow
 
+/**
+ * Admin tools home: one [ToastyNavRow] per admin screen (Registered Campsites, User Profiles,
+ * Uploaded Images, User Reviews, Notification Logs, Message Logs), each navigating to its route,
+ * plus a "Test Existing Chat" entry. "Back" pops the back stack. Only reachable through [AdminGate].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminDashboardScreen(navController: NavController) {

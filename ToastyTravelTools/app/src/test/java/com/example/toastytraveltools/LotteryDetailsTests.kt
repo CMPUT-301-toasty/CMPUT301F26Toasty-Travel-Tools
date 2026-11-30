@@ -27,9 +27,25 @@ class LotteryDetailsTests {
     }
 
     @Test
+    fun registrationState_bothEndsAreInclusive_andAMissingDateCloses() {
+        val cases = listOf(
+            at(99) to RegistrationState.NOT_STARTED,
+            at(100) to RegistrationState.OPEN,
+            at(200) to RegistrationState.OPEN,
+            at(201) to RegistrationState.CLOSED
+        )
+        for ((now, expected) in cases) assertEquals("case=$now", expected, registrationState(lottery, now))
+        assertEquals(RegistrationState.CLOSED, registrationState(Lottery(registrationStart = at(100)), at(150)))
+        assertEquals(RegistrationState.CLOSED, registrationState(Lottery(registrationEnd = at(200)), at(150)))
+    }
+
+    @Test
     fun entrants_includeWinnersTakenOffTheWaitlist() {
         val drawn = Lottery(waitlist = listOf("a", "b"), winners = listOf("c"), status = "drawn")
         assertEquals(3, lotteryEntrantCount(drawn))
+        // someone on both lists, or listed twice, counts once
+        assertEquals(2, lotteryEntrantCount(Lottery(waitlist = listOf("a", "a", "b"), winners = listOf("b"))))
+        assertEquals(0, lotteryEntrantCount(Lottery()))
     }
 
     @Test
@@ -50,5 +66,9 @@ class LotteryDetailsTests {
         val sites = listOf(Campsite(id = "1", name = "Pine"), Campsite(id = "2", name = "Lake"))
         assertEquals("Lake, Pine", lotteryHeading(Lottery(campsiteIds = listOf("2", "1")), sites))
         assertEquals("Lottery", lotteryHeading(Lottery(campsiteIds = listOf("gone")), sites))
+        // no campsite found: the lottery's own name, if it has one
+        assertEquals("Summer draw", lotteryHeading(Lottery(lotteryName = "Summer draw", campsiteIds = listOf("gone")), sites))
+        // a found campsite wins over the lottery's name
+        assertEquals("Pine", lotteryHeading(Lottery(lotteryName = "Summer draw", campsiteIds = listOf("1")), sites))
     }
 }

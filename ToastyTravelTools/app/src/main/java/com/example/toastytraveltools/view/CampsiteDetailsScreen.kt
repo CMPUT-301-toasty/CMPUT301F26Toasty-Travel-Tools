@@ -83,12 +83,20 @@ import kotlin.experimental.and
 import kotlin.experimental.xor
 
 
-// this screen appears when the user clicks on the specific row
-// we display further details about the campsite
-// join button shown if applicable
+/**
+ * A campsite's average rating from its reservations: the mean of every non-null reviewScore.
+ *
+ * @return 0.0 when no reservation has a score (never NaN, see PR #157)
+ */
+internal fun campsiteAverageRating(reservations: List<Reservation>): Double =
+    averageRating(reservations.mapNotNull { it.reviewScore })
+
+/**
+ * Recalculates a campsite's rating from its reservations ([campsiteAverageRating]), saves it to
+ * the campsite document and sets [Campsite.rating] on [campsite]. Reservations are matched by
+ * campsite name. A failed read leaves the rating unchanged.
+ */
 fun updateScore(campsite: Campsite){
-    var scoreTotal: Int = 0
-    var scoreCount: Int = 0
     FirebaseFirestore.getInstance()
         .collection("reservations")
         .whereEqualTo("campsiteName", campsite.name)
@@ -99,17 +107,8 @@ fun updateScore(campsite: Campsite){
                 doc.toObject(Reservation::class.java)?.copy(id = doc.id)
             }
             Log.d("ReservationDebug", "found ${reservations.size} reservations for campsiteName=$campsite.Name")
-            for(r in reservations){
-                Log.d("ReservationDebug", "reservation: ${r}")
-                if(r.reviewScore != null){
-                    //Log.d("ReservationDebug", "score not null, ${r.reviewScore}")
-                    scoreTotal += r.reviewScore ?: 0
-                    scoreCount += 1
-                }
-            }
-            Log.d("Debug", "${scoreTotal} & ${scoreCount}")
             // 0 scores -> 0.0, never 0/0 = NaN
-            val average = if (scoreCount == 0) 0.0 else scoreTotal.toDouble() / scoreCount.toDouble()
+            val average = campsiteAverageRating(reservations)
             FirebaseFirestore.getInstance()
                 .collection("campsites")
                 .document(campsite.id)
@@ -119,6 +118,15 @@ fun updateScore(campsite: Campsite){
         .addOnFailureListener {  }
 }
 
+/**
+ * Details page for one campsite: photos, description, rating, tags, rules, lotteries, reviews
+ * and its QR code. The owner (this device made the campsite) sees the owner actions
+ * ([CampsiteActionsSection]); everyone else sees the lottery and review actions.
+ *
+ * @param onError called if the campsite can't be loaded
+ * @param onCampsiteDeleted called after the owner confirms and the delete succeeds
+ * @param onLotteryClick called with a lottery id from the Lotteries list
+ */
 @Composable
 fun CampsiteDetailsScreen(
     campsiteId: String,
@@ -776,6 +784,13 @@ fun CampsiteDetailsScreen(
     }
 }
 
+/**
+ * Loads every reservation at [campsite] (matched by name), for its reviews.
+ *
+ * @param entrantId only used for logging
+ * @param onResult called with the reservations, each with its document id
+ * @param onError called if the query fails
+ */
 fun loadCampsiteReviews(
     entrantId: String,
     campsite: Campsite,
@@ -800,6 +815,20 @@ fun loadCampsiteReviews(
         .addOnFailureListener { onError(it) }
 }
 
+/**
+ * Reviews from other people that have a score or written text. A score on its own still counts
+ * as a review; [entrantId]'s own review is left out.
+ */
+internal fun reviewsFromOthers(reservations: List<Reservation>, entrantId: String): List<Reservation> =
+    reservations.filter {
+        it.entrant_id != entrantId && (it.reviewScore != null || !it.reviewMessage.isNullOrBlank())
+    }
+
+/**
+ * The Reviews section of a campsite: one card per [reviewsFromOthers], or "No reviews yet".
+ *
+ * @param entrantId this device's id; its own review isn't shown here
+ */
 @Composable
 fun displayReviews (
     campsite: Campsite,
@@ -819,9 +848,7 @@ fun displayReviews (
         Log.d("ReviewsDebug", "Lookup Complete")
     }
     // reviews from everyone else, a score on its own still counts as a review
-    val otherReviews = reservations.filter {
-        it.entrant_id != entrantId && (it.reviewScore != null || !it.reviewMessage.isNullOrBlank())
-    }
+    val otherReviews = reviewsFromOthers(reservations, entrantId)
     if(otherReviews.isEmpty()) {
         Text(
             text = "No reviews yet",
@@ -853,6 +880,14 @@ fun displayReviews (
 
 
 
+/**
+ * One review: the reviewer's profile name (or [rName], or "Anonymous", if they have no
+ * profile), "score/5", and the review text when there is any. Shows nothing until the
+ * reviewer's name has loaded.
+ *
+ * @param reviewID the reservation's reviewMessage: a "messages" id, or older reviews' own text
+ * @param rOwner the reviewer's entrant id
+ */
 @Composable
 fun reviewRow(reviewID: String?, rScore: Int, rOwner: String, rName: String = "") {
     //Place reviewer's pfp to the left of review
@@ -931,11 +966,26 @@ fun reviewRow(reviewID: String?, rScore: Int, rOwner: String, rName: String = ""
     }
 }
 
-// true if the saved review looks like a "messages" document id
-// older reviews saved the text itself, and Firestore crashes on ids with a "/" in them
+/**
+ * True if a saved review looks like a "messages" document id. Older reviews saved the text
+ * itself, and Firestore crashes on ids with a "/" in them, so anything containing "/" is text.
+ *
+ * @return false for "" or whitespace only. Plain text without a "/" (e.g. "Great") also returns
+ *   true; callers handle that by falling back to the text when no message has that id.
+ */
 fun isMessageId(saved: String): Boolean = saved.isNotBlank() && !saved.contains("/")
 
-fun generateQrCode(campsiteId: String): Bitmap{
+/**
+ * Encodes [campsiteId] as a 25×25 QR code (version 2, byte mode, 22 data + 22 error-correction
+ * codewords, checkerboard mask) and returns its modules row by row; true is a dark module.
+ * The same id always gives the same code.
+ *
+ * Expects a 20-character Firestore auto id: the length field is fixed at 20, longer ids are cut
+ * to 20 characters and shorter ones throw (logged in doc/testing-plan.md).
+ *
+ * @return 625 modules, index = row * 25 + column
+ */
+fun qrCodeModules(campsiteId: String): List<Boolean> {
     //sources:
     //https://kotlinlang.org/docs/characters.html#character-conversion
     //https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte/
@@ -1116,17 +1166,21 @@ fun generateQrCode(campsiteId: String): Bitmap{
     }
     Log.d("QRCodeDebug", "qrByteMatrix: ${qrByteMatrix})")
 
-    val qrBitmap = mutableListOf<Int>() //contains the colours in the qr bitmap
-    for (i in qrByteMatrix){
-        if (i == 1.toByte()){
-            qrBitmap.add(Color.BLACK)
-        } else {
-            qrBitmap.add(Color.WHITE)
-        }
-    }
+    return qrByteMatrix.map { it == 1.toByte() }
+}
+
+/**
+ * [campsiteId]'s QR code ([qrCodeModules]) as a 25×25 black and white bitmap, one pixel per module.
+ */
+fun generateQrCode(campsiteId: String): Bitmap{
+    val qrBitmap = qrCodeModules(campsiteId).map { dark -> if (dark) Color.BLACK else Color.WHITE } //contains the colours in the qr bitmap
     return Bitmap.createBitmap(qrBitmap.toIntArray(),0,25,25,25,Bitmap.Config.RGB_565)
 }
 
+/**
+ * The campsite's QR code as an image filling the space it's given (content description
+ * "QR Code"). Generated once per [campsiteId]; nothing shows until it's ready.
+ */
 @Composable
 fun displayQrCode(campsiteId: String){
     var qrDisplay by remember { mutableStateOf<Bitmap>(createBitmap(1,1)) }

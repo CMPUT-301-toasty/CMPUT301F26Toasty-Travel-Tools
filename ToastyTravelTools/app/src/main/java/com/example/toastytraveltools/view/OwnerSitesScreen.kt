@@ -28,6 +28,15 @@ import com.example.toastytraveltools.model.Campsite
 import com.example.toastytraveltools.view.components.OwnerTab
 import com.example.toastytraveltools.view.components.ToastyOwnerBottomBar
 
+/**
+ * Owner mode "Sites" tab: the owner's campsites with a count ("1 campsite" / "N campsites"),
+ * or "You haven't listed any campsites yet." when there are none, and "+ Register campsite".
+ *
+ * @param myCampsites campsites this device owns; shown as given, not filtered again
+ * @param onCampsiteClick called with a campsite's id when its card is tapped
+ * @param onAddCampsiteClick called by "+ Register campsite"
+ * @param onSwitchToEntrantMode called by "← Entrant Mode" in the top bar
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerSitesScreen(

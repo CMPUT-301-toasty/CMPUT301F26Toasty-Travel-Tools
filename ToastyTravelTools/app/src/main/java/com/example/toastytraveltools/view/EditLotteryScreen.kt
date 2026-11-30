@@ -74,7 +74,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** What the owner typed into the edit form. */
+/**
+ * What the owner typed into the edit form. Dates are "yyyy-MM-dd" strings and numbers are
+ * kept as typed, so [validateLotteryEdit] can report bad input.
+ *
+ * @property waitlistCapacity only read when [limitWaitlist] is true
+ */
 data class LotteryEditInput(
     val campsiteIds: List<String>,
     val numberOfWinners: String,
@@ -86,7 +91,10 @@ data class LotteryEditInput(
     val waitlistCapacity: String
 )
 
-/** The result of checking an edit: either the Firestore fields to save, or what's wrong. */
+/**
+ * The result of checking an edit: either the Firestore fields to save ([Valid.updates], where a
+ * null value clears that field), or a message saying what's wrong ([Invalid.message]).
+ */
 sealed class LotteryEditResult {
     data class Valid(val updates: Map<String, Any?>) : LotteryEditResult()
     data class Invalid(val message: String) : LotteryEditResult()
@@ -96,18 +104,34 @@ private const val DATE_PATTERN = "yyyy-MM-dd"
 
 private fun dateFormat() = SimpleDateFormat(DATE_PATTERN, Locale.getDefault()).apply { isLenient = false }
 
-/** Parses a yyyy-MM-dd date, or null if it isn't a real date in that format. */
+/**
+ * Parses a "yyyy-MM-dd" date as local midnight.
+ *
+ * @param text the date; leading and trailing whitespace is ignored
+ * @return the date, or null if [text] isn't exactly four, two and two digits or isn't a real
+ *   calendar day (e.g. "2026-02-30", "2026-13-01"). Parsing is strict, never rolled over.
+ */
 fun parseLotteryDate(text: String): Date? {
     val trimmed = text.trim()
     if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(trimmed)) return null
     return try { dateFormat().parse(trimmed) } catch (e: Exception) { null }
 }
 
-/** Formats a timestamp for the edit form's date fields. */
+/**
+ * Formats a timestamp for the edit form's date fields, as "yyyy-MM-dd" in the device time zone.
+ * The inverse of [parseLotteryDate] for any local-midnight timestamp.
+ *
+ * @return "" for a null timestamp
+ */
 fun formatLotteryInputDate(timestamp: Timestamp?): String =
     timestamp?.let { dateFormat().format(it.toDate()) } ?: ""
 
-/** Fills the edit form with the lottery's current values. */
+/**
+ * Fills the edit form with the lottery's current values.
+ *
+ * Campsite ids are de-duplicated, a winners count of 0 or less becomes "" (nothing typed yet),
+ * missing dates become "", and the waitlist limit is switched on only if the lottery has a cap.
+ */
 fun lotteryEditInputFrom(lottery: Lottery) = LotteryEditInput(
     campsiteIds = lottery.campsiteIds.distinct(),
     numberOfWinners = lottery.numberOfWinners.takeIf { it > 0 }?.toString() ?: "",
@@ -119,7 +143,7 @@ fun lotteryEditInputFrom(lottery: Lottery) = LotteryEditInput(
     waitlistCapacity = lottery.waitlistCapacity?.toString() ?: ""
 )
 
-/** True once the draw has happened, which locks the winners, registration window and cap. */
+/** True once the draw has happened (status "drawn"), which locks the winners, registration window and cap. */
 fun isLotteryDrawn(lottery: Lottery): Boolean = lottery.status == "drawn"
 
 /** Reservations winners made through this lottery that still count. */
@@ -128,8 +152,24 @@ private fun activeLotteryReservations(lottery: Lottery) =
 
 /**
  * Checks the owner's edit against [lottery] as it is now and works out the fields to save.
- * [ownedCampsites] are the owner's campsites; only these can be in the lottery, so a
- * campsite that was deleted drops out when the lottery is saved.
+ *
+ * Rules, checked in this order (the first failure is returned):
+ * 1. At least one of [ownedCampsites] is picked. Ids not in [ownedCampsites] (deleted, or
+ *    someone else's) are silently dropped. Duplicates are removed; the picked order is kept.
+ * 2. A campsite can't be removed while an active, non-cancelled winner's booking from this
+ *    lottery is at it (matched by campsite name).
+ * 3. Booking dates parse as "yyyy-MM-dd".
+ * 4. Not drawn yet: winners is a whole number > 0; registration dates parse; registration end
+ *    is on or after its start; if the waitlist is limited, the cap is a whole number > 0 and
+ *    not below the number of distinct people already on the waitlist.
+ *    Drawn: those fields are ignored (even if junk) and the saved registration end is used.
+ * 5. Booking starts strictly after registration ends (the same day isn't allowed).
+ * 6. Booking end is on or after booking start.
+ * 7. Every active booking still fits inside the new booking window (compared by day).
+ *
+ * @return [LotteryEditResult.Valid] with "campsiteIds", "bookingStartDate", "bookingEndDate",
+ *   and, when not drawn, also "numberOfWinners", "registrationStart", "registrationEnd" and
+ *   "waitlistCapacity" (null when the limit is off). Otherwise [LotteryEditResult.Invalid].
  */
 fun validateLotteryEdit(
     lottery: Lottery,
@@ -232,6 +272,14 @@ fun validateLotteryEdit(
     return LotteryEditResult.Valid(updates)
 }
 
+/**
+ * Edit form for a lottery's owner. Shows "Loading..." until the lottery arrives, "This lottery
+ * no longer exists." if it's gone, and "Only the lottery's owner can edit it." for anyone else.
+ * After the draw only the campsites and booking window can be changed. Saving runs
+ * [validateLotteryEdit]; an invalid edit shows its message and nothing is saved.
+ *
+ * @param onNavigateBack called by Back and after a successful save
+ */
 @Composable
 fun EditLotteryScreen(
     lotteryId: String,

@@ -38,6 +38,10 @@ private data class NotificationLog(
     val timestamp: Timestamp?
 )
 
+/**
+ * Admin log of every notification sent ("notification_logs"), newest first: sender, recipient
+ * and message. Shows "Loading notifications..." and then "No notifications" when empty.
+ */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AdminNotificationLogsScreen(onBack: () -> Unit) {

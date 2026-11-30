@@ -44,6 +44,23 @@ class RatingFormatTests {
     }
 
     @Test
+    fun negativeOrInfinite_showsNoReviews() {
+        // when the count is unknown, anything at or below 0 means no reviews
+        assertEquals(NO_REVIEWS_LABEL, ratingLabel(-1.0))
+        assertEquals(NO_REVIEWS_LABEL, ratingLabel(Double.POSITIVE_INFINITY, reviewCount = 2))
+        // just above 0 is a real rating
+        assertEquals("0.1", ratingLabel(0.1))
+    }
+
+    @Test
+    fun regression_storedNaNRating_neverShowsNaN() {
+        // PR #157: campsites saved with rating = 0/0 showed "NaN" everywhere
+        for (text in listOf(ratingLabel(Double.NaN), ratingRowText(Double.NaN), ratingLabel(Double.NaN, reviewCount = 0))) {
+            assertFalse(text, text.contains("NaN"))
+        }
+    }
+
+    @Test
     fun rowText() {
         assertEquals("Rating: 3.5", ratingRowText(3.5))
         assertEquals("No reviews", ratingRowText(Double.NaN))

@@ -40,6 +40,13 @@ import com.example.toastytraveltools.model.Lottery
 import com.example.toastytraveltools.model.Reservation
 import com.google.firebase.firestore.FirebaseFirestore
 
+/**
+ * The whole app: the navigation graph for every screen, the draw of due lotteries each time the
+ * app comes to the foreground, lottery win/loss listeners for this device, and the first-run
+ * profile dialog. Admin routes are wrapped in [AdminGate].
+ *
+ * @param notificationsAllowed whether the user granted notification permission
+ */
 @Composable
 fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
 

@@ -102,15 +102,16 @@ import com.example.toastytraveltools.model.LotteryInvite
  * Checks whether a profile name is valid.
  *
  * @param name Name entered by the user.
- * @return An error message if the name is blank, otherwise null.
+ * @return "Name cannot be empty" if the name is empty or whitespace only, otherwise null.
  */
 fun validateName(name: String): String? =
     if (name.isBlank()) "Name cannot be empty" else null
 /**
- * Validates an email address using Android's email pattern.
+ * Validates an email address using Android's [Patterns.EMAIL_ADDRESS].
  *
- * @param email Email address entered by the user.
- * @return An error message if invalid, otherwise null.
+ * @param email Email address entered by the user; surrounding whitespace is ignored.
+ * @return "Email cannot be empty" if blank, "Enter a valid email address" if it doesn't match
+ *   the pattern, otherwise null.
  */
 fun validateEmail(email: String): String? = when {
     email.isBlank() -> "Email cannot be empty"
@@ -118,10 +119,13 @@ fun validateEmail(email: String): String? = when {
     else -> null
 }
 /**
- * Validates a phone number using Android's phone pattern and length.
+ * Validates a phone number using Android's [Patterns.PHONE] and a length of 10 to 15 characters.
  *
- * @param phone Phone number entered by the user.
- * @return An error message if invalid, otherwise null.
+ * @param phone Phone number entered by the user. The pattern check ignores surrounding
+ *   whitespace, but the length check counts every character as typed, including spaces,
+ *   dashes and brackets.
+ * @return "Phone number cannot be empty" if blank, "Enter a valid phone number" if it doesn't
+ *   match the pattern or its length is outside 10..15, otherwise null.
  */
 fun validatePhone(phone: String): String? = when {
     phone.isBlank() -> "Phone number cannot be empty"
@@ -130,7 +134,8 @@ fun validatePhone(phone: String): String? = when {
     else -> null
 }
 /**
- * Updates the notification preference for an entrant in Firestore.
+ * Updates the notification preference for an entrant in Firestore, merged into the profile
+ * (creating the document if needed).
  *
  * @param userId ID of the entrant.
  * @param enabled Whether notifications should be enabled.
@@ -156,7 +161,12 @@ fun setNotificationsEnabled(
 
 
 /**
- * NEED TO ADD COMMENTS
+ * Uploads a profile photo to Storage at profile_images/{userId}.jpg (replacing any old one) and
+ * saves its download URL as the entrant's profileImageUrl.
+ *
+ * @param imageUri local photo picked by the user
+ * @param onDone called with the new download URL once the profile is updated
+ * @param onError called if the upload, the URL lookup or the profile write fails
  */
 fun uploadProfileImage(
     userId: String,
@@ -186,7 +196,11 @@ fun uploadProfileImage(
 }
 
 /**
- * NEED TO ADD COMMENTS
+ * Removes the entrant's profile photo: deletes profile_images/{userId}.jpg (best effort, a
+ * failure is ignored) and clears profileImageUrl.
+ *
+ * @param onDone called once profileImageUrl is cleared
+ * @param onError called if clearing profileImageUrl fails
  */
 fun removeProfileImage(
     userId: String,
@@ -210,7 +224,8 @@ fun removeProfileImage(
  * Loads an entrant's profile from Firestore.
  *
  * @param userId ID of the entrant whose profile is requested.
- * @param onResult Callback receiving the loaded profile.
+ * @param onResult Callback receiving the loaded profile, or a default [UserProfile] if the
+ *   entrant has no profile document.
  * @param onError Callback receiving an exception if loading fails.
  */
 fun loadProfile(
@@ -228,7 +243,8 @@ fun loadProfile(
         .addOnFailureListener { onError(it) }
 }
 /**
- * Saves updated entrant profile information to Firestore.
+ * Saves updated entrant profile information to Firestore, merged into the existing document
+ * (fields not in [UserProfile] are kept).
  *
  * @param userId ID of the entrant.
  * @param profile Updated profile information.
@@ -249,10 +265,11 @@ fun saveProfile(
         .addOnFailureListener { onError(it) }
 }
 /**
- * Deletes an entrant's profile document from Firestore.
+ * Deletes an entrant's profile document and, best effort, their profile photo.
+ * Their reservations and lottery entries are left alone (see [removeEntrantProfile] for that).
  *
  * @param userId ID of the entrant whose profile should be deleted.
- * @param onDeleted Callback invoked after deletion succeeds.
+ * @param onDeleted Callback invoked after deletion succeeds. Nothing is called on failure.
  */
 fun deleteProfile(
     userId: String,
@@ -746,7 +763,8 @@ fun ProfileScreen(
 
 
 /**
- * "My campsites" plus the owner entries on Profile. Tapping a campsite opens its Details
+ * "My campsites" plus the owner entries on Profile. Shows "You haven't listed a campsite yet."
+ * and "You haven't created a lottery yet." for empty lists. Tapping a campsite opens its Details
  * page, where Edit / Delete / Create lottery / View bookings live. "Create a lottery" only shows
  * once the user has listed a campsite, and opens the lottery form where they can pick one or
  * more of their campsites.
@@ -818,8 +836,10 @@ fun ProfileHostingSection(
 }
 
 /**
- * Display name for a lottery row: its own name if it has one, otherwise the names of the
- * campsites in it (e.g. "Lakeview, Pine Ridge").
+ * Display name for a lottery row: its own name if it isn't blank, otherwise the names of the
+ * campsites in it found in [campsites], in the lottery's order (e.g. "Lakeview, Pine Ridge").
+ *
+ * @return "Lottery" if it has no name and none of its campsites are found
  */
 fun lotteryTitle(lottery: Lottery, campsites: List<Campsite>): String {
     if (lottery.lotteryName.isNotBlank()) return lottery.lotteryName
@@ -828,7 +848,14 @@ fun lotteryTitle(lottery: Lottery, campsites: List<Campsite>): String {
 }
 
 /**
- * Status and registration window for a lottery row, e.g. "Open · Registration Dec 1 – Dec 10, 2026".
+ * Status and registration window for a lottery row, joined with " · ", e.g.
+ * "Open · Registration Dec 1 – Dec 10, 2026 · 2 campsites".
+ *
+ * Status is "Upcoming" before registration starts, "Open" from start to end (inclusive) and
+ * "Closed" after. If either registration date is missing, the status and window are left out.
+ * The campsite count only appears for more than one campsite. Dates use the device locale.
+ *
+ * @return "" for a lottery with no dates and at most one campsite
  */
 fun lotterySubtitle(lottery: Lottery, now: Timestamp = Timestamp.now()): String {
     val start = lottery.registrationStart

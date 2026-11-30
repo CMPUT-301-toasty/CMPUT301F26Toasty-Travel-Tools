@@ -16,12 +16,26 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/**
+ * Messages oldest first by server timestamp. Messages still being sent (no timestamp yet) go
+ * last, in their original order.
+ */
+internal fun sortMessagesOldestFirst(messages: List<Message>): List<Message> =
+    messages.sortedWith(compareBy(nullsLast()) { it.timestamp })
+
+/**
+ * Reads and writes the "messages" collection: chat messages grouped by reservationId, and
+ * review messages.
+ */
 class MessageRepository {
     private val db = Firebase.firestore
     private val messagesRef = db.collection("messages")
 
     /**
-     * Timestamp for each message
+     * Sends a chat message about a reservation, stamped with the server time.
+     *
+     * @param onSent called once it is saved
+     * @param onError called if the write fails
      */
     fun sendMessage(
         reservationId: String,
@@ -46,7 +60,11 @@ class MessageRepository {
     }
 
     /**
-     * Orders conversation message order by oldest message first
+     * Listens to one reservation's conversation.
+     *
+     * @param onUpdate called with the messages in [sortMessagesOldestFirst] order on every change;
+     *   not called on a listener error
+     * @return the registration, remove it when the chat closes
      */
     fun listenToConversation(
         reservationId: String,
@@ -56,16 +74,17 @@ class MessageRepository {
             .whereEqualTo("reservationId", reservationId)
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) return@addSnapshotListener
-                val messages = snapshot.toObjects(Message::class.java)
-                    // sort here instead of orderBy() so no Firestore index is needed;
-                    // messages still sending (no timestamp yet) go last
-                    .sortedWith(compareBy(nullsLast()) { it.timestamp })
+                // sort here instead of orderBy() so no Firestore index is needed
+                val messages = sortMessagesOldestFirst(snapshot.toObjects(Message::class.java))
                 onUpdate(messages)
             }
     }
 
     /**
-     * Finds owner of a campsite by its name
+     * Finds the owner of a campsite by its name (the first match if names repeat).
+     *
+     * @param onResult called with the ownerId, or null if no campsite has that name, it has no
+     *   ownerId, or the read fails
      */
     fun findOwnerId(campsiteName: String, onResult: (String?) -> Unit) {
         db.collection("campsites")
@@ -88,6 +107,11 @@ class MessageRepository {
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
+    /**
+     * Saves [message] under a new document id.
+     *
+     * @return the new id, straight away (before the write finishes)
+     */
     fun addMessage(
         message: Message,
         onSuccess: () -> Unit = {},
@@ -103,6 +127,7 @@ class MessageRepository {
         return documentRef.id
     }
 
+    /** Overwrites the message document with [Message.id]. */
     fun updateMessage(
         message: Message,
         onSuccess: () -> Unit = {},

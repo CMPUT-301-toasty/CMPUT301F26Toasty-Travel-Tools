@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class LotteryDatePickerTests {
+class LotteryDatePickerTests : PinnedTimeZoneTest() {
 
     @Test
     fun days_roundTripThroughThePickersMillis() {
@@ -18,10 +18,32 @@ class LotteryDatePickerTests {
     }
 
     @Test
+    fun roundTrip_everyDaySurvivesBothWays() {
+        // includes DST change days and a leap day, which would break a local-time conversion
+        val days = listOf(
+            "2026-01-01", "2026-12-31", "2027-02-28", "2028-02-29", "2027-03-13", "2027-03-14",
+            "2027-03-15", "2027-11-06", "2027-11-07", "2027-11-08", "1970-01-01", "2000-02-29",
+            "2035-06-30", "2026-11-30"
+        )
+        for (day in days) {
+            val millis = lotteryDayToPickerMillis(day)!!
+            assertEquals("midnight UTC, case=$day", 0L, millis % (24L * 60 * 60 * 1000))
+            assertEquals("case=$day", day, pickerMillisToLotteryDay(millis))
+        }
+    }
+
+    @Test
+    fun anyTimeDuringTheUtcDay_isThatDay() {
+        val midnight = lotteryDayToPickerMillis("2026-12-01")!!
+        assertEquals("2026-12-01", pickerMillisToLotteryDay(midnight + 24L * 60 * 60 * 1000 - 1))
+        assertEquals("2026-11-30", pickerMillisToLotteryDay(midnight - 1))
+    }
+
+    @Test
     fun badOrBlankDays_haveNoMillis() {
-        assertNull(lotteryDayToPickerMillis(""))
-        assertNull(lotteryDayToPickerMillis("2026-02-30"))
-        assertNull(lotteryDayToPickerMillis("Dec 1, 2026"))
+        val bad = listOf("", "   ", "2026-02-30", "2027-02-29", "2026-13-01", "Dec 1, 2026", "2026-1-1")
+        for (day in bad) assertNull("case='$day'", lotteryDayToPickerMillis(day))
+        assertEquals(lotteryDayToPickerMillis("2026-12-01"), lotteryDayToPickerMillis(" 2026-12-01 "))
     }
 
     @Test
@@ -31,5 +53,10 @@ class LotteryDatePickerTests {
         assertEquals("2027-01-01", firstBookingDay("2026-12-31"))
         // no registration end picked yet: tomorrow
         assertEquals("2026-11-29", firstBookingDay("", today = "2026-11-28"))
+        // leap years
+        assertEquals("2028-02-29", firstBookingDay("2028-02-28"))
+        assertEquals("2027-03-01", firstBookingDay("2027-02-28"))
+        // an invalid registration end also falls back to today
+        assertEquals("2026-11-29", firstBookingDay("2026-02-30", today = "2026-11-28"))
     }
 }

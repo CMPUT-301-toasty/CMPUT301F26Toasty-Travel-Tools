@@ -20,8 +20,35 @@ import com.google.android.gms.tasks.Tasks
 import com.example.toastytraveltools.controller.CampsiteRepository
 import com.example.toastytraveltools.model.Campsite
 import com.google.firebase.storage.FirebaseStorage
+/** The lottery id lists an entrant can appear on. */
+private val ENTRANT_LIST_FIELDS = listOf("waitlist", "winners", "notifiedWinners", "notifiedLosers")
+
 /**
- * Removes an entrant's profile and associated Firestore records.
+ * Which of a lottery's entrant lists ("waitlist", "winners", "notifiedWinners",
+ * "notifiedLosers") contain [userId]. Missing fields and fields that aren't lists are skipped.
+ *
+ * @param fieldValue reads a field of the lottery document
+ */
+internal fun entrantListFields(fieldValue: (String) -> Any?, userId: String): List<String> =
+    ENTRANT_LIST_FIELDS.filter { field -> (fieldValue(field) as? List<*>)?.contains(userId) == true }
+
+/**
+ * A lottery's embedded reservations without [userId]'s, matched on "entrantId" or "entrant_id".
+ * Items that aren't maps are kept.
+ */
+internal fun reservationsWithoutEntrant(reservations: List<*>, userId: String): List<*> =
+    reservations.filterNot { item ->
+        val reservation = item as? Map<*, *>
+        reservation?.get("entrantId") == userId || reservation?.get("entrant_id") == userId
+    }
+
+/**
+ * Removes an entrant and everything that points at them: their reservations (by "entrant_id" or
+ * "entrantId"), their id from every lottery's entrant lists and embedded reservations, their
+ * profile document and, best effort, their profile photo. Writes go in batches of 450.
+ *
+ * @param onDeleted called once every batch is committed and the photo delete has finished
+ * @param onError called if any read or batch fails; batches already committed stay committed
  */
 fun removeEntrantProfile(
     userId: String,
@@ -61,18 +88,8 @@ fun removeEntrantProfile(
                             lotterySnapshot.documents.forEach { document ->
                                 val updates = mutableMapOf<String, Any>()
 
-                                listOf(
-                                    "waitlist",
-                                    "winners",
-                                    "notifiedWinners",
-                                    "notifiedLosers"
-                                ).forEach { field ->
-                                    val ids = document.get(field) as? List<*>
-
-                                    if (ids?.contains(userId) == true) {
-                                        updates[field] =
-                                            FieldValue.arrayRemove(userId)
-                                    }
+                                entrantListFields({ document.get(it) }, userId).forEach { field ->
+                                    updates[field] = FieldValue.arrayRemove(userId)
                                 }
 
                                 // Remove embedded reservations.
@@ -81,12 +98,7 @@ fun removeEntrantProfile(
 
                                 if (lotteryReservations != null) {
                                     val remainingReservations =
-                                        lotteryReservations.filterNot { item ->
-                                            val reservation = item as? Map<*, *>
-
-                                            reservation?.get("entrantId") == userId ||
-                                                    reservation?.get("entrant_id") == userId
-                                        }
+                                        reservationsWithoutEntrant(lotteryReservations, userId)
 
                                     if (remainingReservations.size !=
                                         lotteryReservations.size
@@ -143,6 +155,12 @@ fun removeEntrantProfile(
 }
 
 
+/**
+ * Removes an owner: deletes each of their campsites one at a time with
+ * [CampsiteRepository.deleteCampsiteAndRelatedData], then their profile and, best effort, photo.
+ *
+ * @param onError called with the first failure; campsites already deleted stay deleted
+ */
 fun removeOwnerAndCampsitesFromAdminProfiles(
     ownerId: String,
     onDeleted: () -> Unit,
@@ -205,6 +223,10 @@ fun removeOwnerAndCampsitesFromAdminProfiles(
         }
         .addOnFailureListener { onError(it) }
 }
+/**
+ * Admin list of every profile with its role. Removing one asks to confirm first, then uses
+ * [removeOwnerAndCampsitesFromAdminProfiles] for owners and [removeEntrantProfile] for others.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminProfilesScreen(onBack: () -> Unit) {

@@ -48,6 +48,14 @@ import androidx.compose.ui.text.style.TextAlign
 import java.util.Calendar
 
 
+/**
+ * Form to list a new campsite: name, location, description, maximum occupancy, photos
+ * ([CampsiteImagePicker]), tags and rules ([CampsiteRulesEditor]).
+ *
+ * "Save Campsite" shows "Please fill in all required fields." if a starred field is blank, and
+ * "Please enter a valid occupancy number." if the occupancy isn't a whole number above 0.
+ * Otherwise it saves the campsite with this device as the owner and calls [onNavigateBack].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerScreenAddCampsite(
@@ -252,20 +260,35 @@ private fun utcDayFormat(pattern: String) =
         isLenient = false
     }
 
-/** A yyyy-MM-dd day as the date picker's millis, or null if it isn't a real day. */
+/**
+ * A "yyyy-MM-dd" day as the date picker's millis (midnight UTC of that day).
+ * The inverse of [pickerMillisToLotteryDay].
+ *
+ * @param day the day; surrounding whitespace is ignored
+ * @return null if [day] is blank, not in that exact format, or not a real calendar day
+ */
 fun lotteryDayToPickerMillis(day: String): Long? {
     val trimmed = day.trim()
     if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(trimmed)) return null
     return try { utcDayFormat("yyyy-MM-dd").parse(trimmed)?.time } catch (e: Exception) { null }
 }
 
-/** The date picker's millis as a yyyy-MM-dd day. */
+/**
+ * The date picker's millis as a "yyyy-MM-dd" day, read in UTC so it doesn't depend on the
+ * device's time zone. Any time during the UTC day gives that day.
+ */
 fun pickerMillisToLotteryDay(millis: Long): String = utcDayFormat("yyyy-MM-dd").format(Date(millis))
 
 /** Today on this device, as a yyyy-MM-dd day. */
 fun todayLotteryDay(): String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
-/** The first day booking can open: the day after registration closes, or tomorrow if that isn't set. */
+/**
+ * The first day booking can open: the day after [registrationEnd], or the day after [today]
+ * if [registrationEnd] isn't a valid "yyyy-MM-dd" day.
+ *
+ * @param today "yyyy-MM-dd"; must be a valid day when [registrationEnd] isn't
+ * @return a "yyyy-MM-dd" day
+ */
 fun firstBookingDay(registrationEnd: String, today: String = todayLotteryDay()): String {
     val base = lotteryDayToPickerMillis(registrationEnd) ?: lotteryDayToPickerMillis(today)!!
     return pickerMillisToLotteryDay(base + DAY_MILLIS)
@@ -377,6 +400,16 @@ private fun LotteryDateRangeDialog(
     }
 }
 
+/**
+ * Form to create a lottery for one or more of the owner's campsites. "Create Lottery" checks,
+ * in order: every date and the number of winners filled in ("Please fill in all required
+ * fields."), at least one campsite, valid dates, registration end on or after start, booking
+ * starting after registration ends, booking end on or after start, winners > 0, and a waitlist
+ * cap > 0 when the limit is on. The first failure is shown and nothing is saved. With exactly
+ * one campsite it is ticked automatically.
+ *
+ * @param initialCampsiteId campsite ticked when the form opens (e.g. from its Details page)
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerScreenCreateLottery(
@@ -594,6 +627,10 @@ fun OwnerScreenCreateLottery(
     }
 }
 
+/**
+ * Edit form for an existing campsite, pre-filled from [repository] once the campsite with
+ * [initialCampsiteId] has loaded. Same fields and validation as [OwnerScreenAddCampsite].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerScreenEditCampsite(

@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.toastytraveltools.model.Reservation
+import com.example.toastytraveltools.controller.asReservationTimestamp
 import com.example.toastytraveltools.controller.CampsiteRepository
 import com.example.toastytraveltools.view.components.OwnerTab
 import com.example.toastytraveltools.view.components.ToastyOwnerBottomBar
@@ -39,26 +40,25 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Converts a Firestore date value into a Timestamp.
+ * Whether a reservation shows on the owner's bookings screen: it is at one of the owner's
+ * campsites (matched by name), or the owner (by [ownerId], or [deviceId] when not blank) made it.
+ * A blank [deviceId] never matches.
  */
-private fun Any?.asReservationTimestamp(): Timestamp {
-    return when (this) {
-        is Timestamp -> this
-        is Date -> Timestamp(this)
-        is String -> {
-            try {
-                val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(this)
-                date?.let { Timestamp(it) } ?: Timestamp(0, 0)
-            } catch (_: Exception) {
-                Timestamp(0, 0)
-            }
-        }
-        else -> Timestamp(0, 0)
-    }
-}
+internal fun isOwnerBooking(
+    campsiteName: String,
+    entrantId: String,
+    ownerCampsiteNames: Set<String>,
+    ownerId: String,
+    deviceId: String
+): Boolean =
+    campsiteName in ownerCampsiteNames || entrantId == ownerId || (deviceId.isNotBlank() && entrantId == deviceId)
 
 /**
- * Loads reservations for campsites owned by [ownerId] or [deviceId].
+ * Loads the reservations shown on the owner's bookings screen (see [isOwnerBooking]): those at
+ * campsites whose ownerId is [ownerId] or [deviceId], plus the owner's own reservations.
+ *
+ * @param onResult called with the reservations; reviewMessage isn't loaded
+ * @param onError called if either read fails
  */
 fun loadOwnerReservations(
     ownerId: String,
@@ -85,7 +85,7 @@ fun loadOwnerReservations(
                         val entrantId = doc.getString("entrant_id") ?: doc.getString("entrantId") ?: ""
                         val campsiteName = doc.getString("campsiteName") ?: doc.getString("campsite_name") ?: ""
 
-                        if (campsiteName in ownerCampsiteNames || entrantId == ownerId || (deviceId.isNotBlank() && entrantId == deviceId)) {
+                        if (isOwnerBooking(campsiteName, entrantId, ownerCampsiteNames, ownerId, deviceId)) {
                             Reservation(
                                 id = doc.id,
                                 campsiteName = campsiteName,
@@ -112,6 +112,14 @@ fun loadOwnerReservations(
         .addOnFailureListener { onError(it) }
 }
 
+/**
+ * Owner "Bookings" tab: reservations from [loadOwnerReservations], split into active, past and
+ * cancelled tabs, optionally narrowed to one campsite. Each booking can open a chat with the guest.
+ *
+ * @param userId the owner's id; this device's id is used when blank
+ * @param onMessageClick called with a reservation id to open its chat
+ * @param campsiteIdFilter only show bookings for this campsite id, or all when null
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerScreenBooking(

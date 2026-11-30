@@ -8,6 +8,8 @@ enum class MainTab { Explore, Reservations, Profile }
 /**
  * The single bottom bar shared by every top-level screen: Explore, Reservations, Profile.
  * Owner and admin tools are reached from Profile or from a campsite's details, not from here.
+ * Exactly one tab, [selected], is marked selected. Tapping a tab calls its callback even when it
+ * is already selected.
  */
 @Composable
 fun ToastyMainBottomBar(

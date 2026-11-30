@@ -17,7 +17,9 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A tappable row card that opens another screen: title, optional subtitle, and a chevron.
- * Used for the Profile hosting/admin entries and the admin dashboard.
+ * Used for the Profile hosting/admin entries and the admin dashboard. The whole card calls [onClick].
+ *
+ * @param subtitle second line, left out when null
  */
 @Composable
 fun ToastyNavRow(
@@ -48,7 +50,7 @@ fun ToastyNavRow(
     }
 }
 
-/** Small clay eyebrow heading above a group of rows, as in the Figma section eyebrows. */
+/** Small clay eyebrow heading above a group of rows, as in the Figma section eyebrows. [text] is shown uppercased. */
 @Composable
 fun ToastySectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(

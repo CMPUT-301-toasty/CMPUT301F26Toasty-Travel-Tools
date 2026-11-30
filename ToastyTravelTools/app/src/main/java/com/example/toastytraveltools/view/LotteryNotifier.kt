@@ -16,9 +16,38 @@ import com.example.toastytraveltools.model.Lottery
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 
+/**
+ * The words of a lottery result notification.
+ *
+ * @property place what the lottery is called in the message
+ */
+internal data class LotteryResultText(val place: String, val title: String, val message: String)
+
+/**
+ * The notification text for a lottery result.
+ *
+ * @param campsiteName the lottery's campsite names; when blank the lottery's name is used, and
+ *   "the campsite" when that is blank too
+ * @param win true for "Congratulations!", false for "Lottery closed."
+ */
+internal fun lotteryResultText(lottery: Lottery, win: Boolean, campsiteName: String): LotteryResultText {
+    val place = campsiteName.ifBlank { lottery.lotteryName.ifBlank { "the campsite" } }
+    return if (win) {
+        LotteryResultText(
+            place,
+            "Congratulations!",
+            "You have just won the lottery for $place, book your reservation(s) on the app."
+        )
+    } else {
+        LotteryResultText(place, "Lottery closed.", "Unfortunately, you did not win the lottery for $place.")
+    }
+}
+
+/** Posts lottery win/loss notifications and logs each one in "notification_logs". */
 object LotteryNotifier {
     private const val CHANNEL_ID = "lotteries"
 
+    /** True if the app may post notifications (always below Android 13). */
     fun canPost(context: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
                 ContextCompat.checkSelfPermission(
@@ -26,6 +55,10 @@ object LotteryNotifier {
                     Manifest.permission.POST_NOTIFICATIONS
                 ) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Shows a win or loss notification ([lotteryResultText]) and, once it's posted, adds a
+     * "notification_logs" entry. Does nothing if notifications can't be posted.
+     */
     @SuppressLint("MissingPermission")
     fun send(
         context: Context,
@@ -47,20 +80,7 @@ object LotteryNotifier {
                 .createNotificationChannel(channel)
         }
 
-        val place = campsiteName.ifBlank {
-            l.lotteryName.ifBlank { "the campsite" }
-        }
-
-        val title: String
-        val message: String
-
-        if (win) {
-            title = "Congratulations!"
-            message = "You have just won the lottery for $place, book your reservation(s) on the app."
-        } else {
-            title = "Lottery closed."
-            message = "Unfortunately, you did not win the lottery for $place."
-        }
+        val (place, title, message) = lotteryResultText(l, win, campsiteName)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)

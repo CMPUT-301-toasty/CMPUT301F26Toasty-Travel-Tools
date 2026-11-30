@@ -34,22 +34,29 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Trims each rule and drops blank ones, so only real rules get saved. */
+/**
+ * Trims each rule and drops blank ones, so only real rules get saved. Order is kept and
+ * duplicates are not removed.
+ */
 fun cleanRules(rules: List<String>): List<String> =
     rules.map { it.trim() }.filter { it.isNotEmpty() }
 
 /**
- * Whether the entrant may confirm the reservation: always if the campsite has no rules,
- * otherwise only once they've ticked the rules checkbox.
+ * Whether the entrant may confirm the reservation: always if the campsite has no rules (or only
+ * blank ones), otherwise only once they've ticked the rules checkbox.
  */
 fun canConfirmReservation(rules: List<String>, rulesAccepted: Boolean): Boolean =
     cleanRules(rules).isEmpty() || rulesAccepted
 
 /**
  * Owner editor for a campsite's rules: type a rule, press Add, remove any with Remove.
+ * Rules are listed numbered from 1. "Add" (testTag "addRuleButton") is disabled while the field
+ * (testTag "newRuleField") is blank; the rule is trimmed and the field cleared. Each rule's
+ * "Remove" has testTag "removeRule{index}".
  *
  * @param rules the current rules
  * @param onRulesChange called with the new list whenever a rule is added or removed
+ * @param enabled false disables the field and every button
  */
 @Composable
 fun CampsiteRulesEditor(
@@ -116,7 +123,9 @@ fun CampsiteRulesEditor(
 }
 
 /**
- * Shows a campsite's rules and an "I agree" checkbox. Shows nothing if there are no rules.
+ * Shows a campsite's rules (after [cleanRules]) and an "I agree" checkbox
+ * (testTag "acceptRulesCheckbox"). Shows nothing if there are no rules. Tapping the checkbox or
+ * its label calls [onAcceptedChange] with the opposite of [accepted].
  * The rule list scrolls inside the height given by [modifier] so the checkbox stays visible.
  */
 @Composable

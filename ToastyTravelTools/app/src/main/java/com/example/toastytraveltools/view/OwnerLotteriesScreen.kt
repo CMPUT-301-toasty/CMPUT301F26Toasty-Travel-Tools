@@ -31,6 +31,15 @@ import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+/**
+ * Owner mode "Lotteries" tab: one card per lottery (title from [lotteryTitle], campsites and
+ * entrant count, registration and booking windows), or "You haven't created any lotteries yet."
+ * The top bar has "Sent Notifications" and "← Entrant Mode"; "+ Create lottery" is at the bottom.
+ *
+ * @param myLotteries lotteries this device owns
+ * @param myCampsites the owner's campsites, used to name each lottery's campsites
+ * @param onLotteryClick called with a lottery's id when its card is tapped
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerLotteriesScreen(

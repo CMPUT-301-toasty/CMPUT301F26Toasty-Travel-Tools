@@ -35,6 +35,11 @@ import java.util.Locale
 private fun formatDate(timestamp: Timestamp): String =
     SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(timestamp.toDate())
 
+/**
+ * "Reservation Confirmed!" page: confirmation number, campsite, location, dates, guests and, if
+ * the entrant agreed to rules, a note saying so. "Download CSV" saves [reservationToCsv];
+ * "Home" calls [onHome].
+ */
 @Composable
 fun ConfirmationScreen(reservation: Reservation, onHome: () -> Unit = {}) {
     val context = LocalContext.current
@@ -77,6 +82,14 @@ fun ConfirmationScreen(reservation: Reservation, onHome: () -> Unit = {}) {
     }
 }
 
+/**
+ * The reservation as a two-line CSV: a header "id,campsite,location,entrant,start,end,guests"
+ * and one row. Every value is wrapped in double quotes and inner quotes are doubled, so commas
+ * and quotes in names are safe.
+ *
+ * Note: start and end are written with Timestamp's own toString, not as dates (logged in
+ * doc/testing-plan.md).
+ */
 fun reservationToCsv(r: Reservation) = buildString {
     appendLine("id,campsite,location,entrant,start,end,guests")
     appendLine(

@@ -26,12 +26,14 @@ import com.google.firebase.Timestamp
  * @property campsiteName Name of the reserved campsite.
  * @property location Location of the campsite.
  * @property entrantName Name of the entrant who made the reservation.
- * @property entrantId ID of the entrant who made the reservation.
+ * @property entrant_id device ID of the entrant who made the reservation.
  * @property startDate Beginning date of the reservation.
  * @property endDate Ending date of the reservation.
  * @property guests Number of guests included in the reservation.
  * @property reviewScore Optional score submitted for the reservation.
- * @property reviewMessage Optional review message submitted for the reservation.
+ * @property reviewMessage Optional review: a "messages" document id, or the text itself for
+ *   older reviews (see isMessageId).
+ * @property status "active" (the default) or "canceled".
  * @property rulesAccepted whether the entrant agreed to the campsite's rules when confirming.
  * @property rulesAcceptedAt when the entrant agreed to the rules, null if there were none.
  * @property acceptedRules copy of the rules the entrant agreed to, kept even if the owner

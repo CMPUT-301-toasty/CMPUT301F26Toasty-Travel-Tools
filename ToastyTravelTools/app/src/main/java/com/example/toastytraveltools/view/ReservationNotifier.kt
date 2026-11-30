@@ -26,7 +26,12 @@ import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+/** Reads an entrant's notification setting before sending them anything. */
 object NotificationPreferences {
+    /**
+     * Runs [action] only if [entrantId] hasn't turned notifications off. A missing profile or
+     * setting counts as on; if the read fails, [action] isn't run.
+     */
     fun ifEnabled(entrantId: String, action: () -> Unit) {
         FirebaseFirestore.getInstance()
             .collection("entrants").document(entrantId).get()
@@ -39,9 +44,14 @@ object NotificationPreferences {
 // call ifEnabled function before sending notifications so that
 // people who have opted out are never sent a notification
 
+/** Posts reservation confirmed/cancelled notifications. Does nothing without notification permission. */
 object ReservationNotifier {
     private const val CHANNEL_ID = "reservations"
 
+    /**
+     * "Reservation confirmed: {campsite}" notification. Note: the dates are written with
+     * Timestamp's own toString (logged in doc/testing-plan.md).
+     */
     @SuppressLint("MissingPermission")
     fun send(context: Context, r: Reservation) {
         // android 13+ needs the runtime permission, otherwise do nothing
@@ -68,7 +78,7 @@ object ReservationNotifier {
         NotificationManagerCompat.from(context).notify(r.id.hashCode(), notification)
     }
 
-    // tells the entrant their reservation was cancelled
+    /** "Reservation cancelled: {campsite}" notification with the stay's dates ("MMM d, yyyy"). */
     @SuppressLint("MissingPermission")
     fun sendCancelled(context: Context, r: Reservation) {
         // android 13+ needs the runtime permission, otherwise do nothing

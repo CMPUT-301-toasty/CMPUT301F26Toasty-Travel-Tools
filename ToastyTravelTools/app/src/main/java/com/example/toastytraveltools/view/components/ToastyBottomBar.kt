@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Bottom tab bar styled after the Figma "Main navigation": paper surface,
- * hairline top border, and a short underline under the active tab.
+ * hairline top border, and a short underline under the active tab. [content] holds the
+ * [ToastyNavItem]s, which share the width equally.
  */
 @Composable
 fun ToastyBottomBar(content: @Composable RowScope.() -> Unit) {
@@ -48,6 +49,10 @@ fun ToastyBottomBar(content: @Composable RowScope.() -> Unit) {
     }
 }
 
+/**
+ * One tab in a [ToastyBottomBar]: its [label] with an underline when [selected]. The tab has
+ * the Tab role and selected/not-selected semantics, and is at least 48dp tall.
+ */
 @Composable
 fun RowScope.ToastyNavItem(label: String, selected: Boolean, onClick: () -> Unit) {
     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
