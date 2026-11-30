@@ -198,7 +198,7 @@ fun AdminCampsitesScreen(
 
                 Text("Campsite ID: ${campsite.id}")
                 Text("Location: ${campsite.location}")
-                Text("Rating: ${campsite.rating}")
+                Text(ratingRowText(campsite.rating))
                 Text("Maximum guests: ${campsite.occupancyLimit}")
 
                 Spacer(Modifier.height(12.dp))

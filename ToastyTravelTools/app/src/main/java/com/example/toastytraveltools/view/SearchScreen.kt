@@ -353,7 +353,7 @@ fun CampsiteRow(
                 )
 
                 Text(
-                    text = "Rating: ${campsite.rating}",
+                    text = ratingRowText(campsite.rating),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

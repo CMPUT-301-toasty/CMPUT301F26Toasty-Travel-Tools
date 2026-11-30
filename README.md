@@ -101,6 +101,10 @@ A profile is an admin when `entrants/{deviceId}.role` is `"admin"`. Admins see a
 
 The app has no way to promote yourself.
 
+> **Note:** the admin check only hides screens in the app. It is not access control. To keep
+> non-admins from reading or writing admin data directly, your Firestore security rules have to
+> check the role too.
+
 ### Navigation
 
 | Route | Screen |
