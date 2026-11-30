@@ -96,6 +96,7 @@ fun DocumentSnapshot.toCampsiteSafely(): Campsite {
         ?: emptyList()
     val qrCodeUrl = getString("QrCodeUrl") ?: getString("qrCodeUrl") ?: ""
     val ownerId = getString("ownerId") ?: ""
+    val rules = (get("rules") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
 
     return Campsite(
         id = id,
@@ -107,7 +108,8 @@ fun DocumentSnapshot.toCampsiteSafely(): Campsite {
         rating = rating,
         tags = tags,
         qrCodeUrl = qrCodeUrl,
-        ownerId = ownerId
+        ownerId = ownerId,
+        rules = rules
     )
 }
 

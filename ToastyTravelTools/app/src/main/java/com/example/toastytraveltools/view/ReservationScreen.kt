@@ -15,6 +15,14 @@ Issues:
 package com.example.toastytraveltools.view
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.example.toastytraveltools.view.components.MainTab
 import com.example.toastytraveltools.view.components.ToastyMainBottomBar
 
@@ -60,15 +68,26 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.toastytraveltools.model.Lottery
 import com.example.toastytraveltools.model.Campsite
 import java.util.Calendar
 import java.util.TimeZone
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import java.util.Date
 
 // loads the reservations that belong to one entrant document, using the Reservation class
 fun loadReservations(
@@ -157,6 +176,14 @@ fun ReservationScreen (
     // every campsite in the lottery the user won, and the one they picked
     var lotteryCampsites by remember { mutableStateOf(listOf<Campsite>()) }
     var chosenCampsite by remember { mutableStateOf<Campsite?>(null) }
+    // dates and guests picked in the date step, null while still picking
+    var pendingClaim by remember { mutableStateOf<PendingClaim?>(null) }
+    // the last picks, so going back to the date step keeps them
+    var lastClaim by remember { mutableStateOf<PendingClaim?>(null) }
+    // height of the calendar step, so the rules and recap steps are the same size
+    var stepHeight by remember { mutableStateOf<Dp?>(null) }
+    // whether the entrant accepted the campsite rules in the rules step
+    var rulesAccepted by remember { mutableStateOf(false) }
 
     // dates already reserved at each campsite, the key is the campsite id
     var bookedDates by remember { mutableStateOf(mapOf<String, List<Pair<Long, Long>>>()) }
@@ -280,35 +307,81 @@ fun ReservationScreen (
             },
             onDecline = { askToDecline(lotteryToClaim) }
         )
-    } else if (showClaimDialog && lotteryToClaim != null && pickedCampsite != null) {
+    } else if (showClaimDialog && lotteryToClaim != null && pickedCampsite != null && pendingClaim == null) {
         // second step: pick the dates at that campsite
         ClaimSpotDialog(
             lottery = lotteryToClaim,
             campsiteName = pickedCampsite.name,
             bookedDates = bookedDates[pickedCampsite.id] ?: listOf(),
+            initial = lastClaim,
+            onDismiss = {
+                claimMessage = null
+                lastClaim = null
+                // go back to the campsite list
+                chosenCampsite = null
+            },
+            onNext = { claim, height ->
+                stepHeight = height
+                claimMessage = null
+                rulesAccepted = false
+                lastClaim = claim
+                pendingClaim = claim
+            }
+        )
+    } else if (showClaimDialog && lotteryToClaim != null && pickedCampsite != null &&
+        pendingClaim != null && !canConfirmReservation(pickedCampsite.rules, rulesAccepted)
+    ) {
+        // third step: the campsite's rules, they have to accept them to continue
+        CampsiteRulesDialog(
+            campsiteName = pickedCampsite.name,
+            rules = pickedCampsite.rules,
+            height = stepHeight,
+            onAccept = {
+                claimMessage = null
+                rulesAccepted = true
+            },
+            onBack = {
+                // back to the dates, which keep what was picked
+                claimMessage = null
+                pendingClaim = null
+            }
+        )
+    } else if (showClaimDialog && lotteryToClaim != null && pickedCampsite != null && pendingClaim != null) {
+        // last step: a recap of the reservation, confirming makes the reservation
+        val claim = pendingClaim!!
+        val hasRules = cleanRules(pickedCampsite.rules).isNotEmpty()
+        ReservationRecapDialog(
+            campsite = pickedCampsite,
+            claim = claim,
+            rulesAccepted = hasRules && rulesAccepted,
+            height = stepHeight,
             claiming = claiming,
             error = claimMessage,
-            onDismiss = {
+            onBack = {
                 if (!claiming) {
                     claimMessage = null
-                    // go back to the campsite list
-                    chosenCampsite = null
+                    // back to the rules, or the dates if there are no rules
+                    if (hasRules) rulesAccepted = false else pendingClaim = null
                 }
             },
-            onClaim = { startMillis, endMillis, guests ->
+            onConfirm = {
                 claiming = true
                 claimMessage = null
                 claimLotterySpot(
                     lotteryId = lotteryToClaim.id,
                     entrantId = deviceId,
                     campsiteId = pickedCampsite.id,
-                    startMillis = startMillis,
-                    endMillis = endMillis,
-                    guests = guests,
+                    startMillis = claim.startMillis,
+                    endMillis = claim.endMillis,
+                    guests = claim.guests,
+                    acceptedRules = if (rulesAccepted) cleanRules(pickedCampsite.rules) else emptyList(),
                     onSuccess = { reservation ->
                         claiming = false
                         showClaimDialog = false
                         chosenCampsite = null
+                        pendingClaim = null
+                        lastClaim = null
+                        rulesAccepted = false
                         // the lottery win has been used, so the claim button goes away
                         claimable = claimable.filter { it.id != lotteryToClaim.id }
 
@@ -686,6 +759,15 @@ fun ChooseCampsiteDialog(
     )
 }
 
+private fun localMillisToPickerDate(localMillis: Long): Long {
+    val local = Calendar.getInstance()
+    local.timeInMillis = localMillis
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+    utc.clear()
+    utc.set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+    return utc.timeInMillis
+}
+
 private fun pickerDateToLocal(utcMillis: Long, endOfDay: Boolean): Long {
     val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
     utc.timeInMillis = utcMillis
@@ -696,46 +778,219 @@ private fun pickerDateToLocal(utcMillis: Long, endOfDay: Boolean): Long {
     return if (endOfDay) endOfDay(local.timeInMillis) else startOfDay(local.timeInMillis)
 }
 
+/**
+ * What the entrant picked in the date step, carried through the rules and recap steps.
+ * Millis are local time, start of the first day and end of the last day.
+ */
+data class PendingClaim(val startMillis: Long, val endMillis: Long, val guests: Int)
+
+/** "Mar 3, 2027 to Mar 5, 2027" for the recap. */
+fun formatClaimDates(claim: PendingClaim): String {
+    val fmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+    return "${fmt.format(Date(claim.startMillis))} to ${fmt.format(Date(claim.endMillis))}"
+}
+
+/** Number of nights between the picked days, 0 for a single day. */
+fun claimNights(claim: PendingClaim): Int {
+    val days = (startOfDay(claim.endMillis) - startOfDay(claim.startMillis)) / (24L * 60 * 60 * 1000)
+    return maxOf(0, Math.round(days.toDouble()).toInt())
+}
+
+/** Height used for the rules and recap steps if the calendar hasn't been measured. */
+private val DEFAULT_STEP_HEIGHT = 480.dp
+
+/**
+ * The dialog used by every step after the calendar. It's the same DatePickerDialog container
+ * as the calendar step (same width, shape and button row) and [height] is the calendar's
+ * content height, so all the steps are the same size.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClaimStepDialog(
+    title: String,
+    height: Dp?,
+    onDismiss: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height ?: DEFAULT_STEP_HEIGHT)
+                .padding(horizontal = 24.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(top = 24.dp, bottom = 16.dp)
+            )
+            content()
+        }
+    }
+}
+
+/**
+ * Rules step: shows the campsite's rules with a checkbox, Accept only works once it's ticked.
+ */
+@Composable
+fun CampsiteRulesDialog(
+    campsiteName: String,
+    rules: List<String>,
+    height: Dp? = null,
+    onAccept: () -> Unit,
+    onBack: () -> Unit
+) {
+    var checked by remember { mutableStateOf(false) }
+    ClaimStepDialog(
+        title = "Rules at $campsiteName",
+        height = height,
+        onDismiss = onBack,
+        confirmButton = {
+            TextButton(
+                enabled = canConfirmReservation(rules, checked),
+                onClick = onAccept,
+                modifier = Modifier.testTag("acceptRulesButton")
+            ) {
+                Text("Accept")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onBack) { Text("Back") }
+        }
+    ) {
+        Text(
+            "Please read the campsite's rules and policies before continuing.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        // fills the rest of the dialog, the rule list scrolls if it's long
+        RulesAgreement(
+            rules = rules,
+            accepted = checked,
+            onAcceptedChange = { checked = it },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/**
+ * Recap step: everything about the reservation, Confirm makes it.
+ */
+@Composable
+fun ReservationRecapDialog(
+    campsite: Campsite,
+    claim: PendingClaim,
+    rulesAccepted: Boolean,
+    height: Dp? = null,
+    claiming: Boolean,
+    error: String?,
+    onBack: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val nights = claimNights(claim)
+    ClaimStepDialog(
+        title = "Review your reservation",
+        height = height,
+        onDismiss = { if (!claiming) onBack() },
+        confirmButton = {
+            TextButton(
+                enabled = !claiming,
+                onClick = onConfirm,
+                modifier = Modifier.testTag("confirmReservationButton")
+            ) {
+                Text(if (claiming) "Confirming..." else "Confirm")
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !claiming, onClick = onBack) { Text("Back") }
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            RecapRow("Campsite", campsite.name)
+            if (campsite.location.isNotBlank()) RecapRow("Location", campsite.location)
+            RecapRow("Dates", formatClaimDates(claim))
+            if (nights > 0) RecapRow("Nights", nights.toString())
+            RecapRow("Guests", claim.guests.toString())
+            if (rulesAccepted) RecapRow("Campsite rules", "Accepted")
+            error?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecapRow(label: String, value: String) {
+    Column {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClaimSpotDialog(
     lottery: Lottery,
     campsiteName: String,
     bookedDates: List<Pair<Long, Long>>,
-    claiming: Boolean,
-    error: String?,
+    initial: PendingClaim? = null,
     onDismiss: () -> Unit,
-    onClaim: (Long, Long, Int) -> Unit
+    onNext: (PendingClaim, Dp) -> Unit
 ) {
     val bookingStart = lottery.bookingStartDate?.toDate()?.time?.let { startOfDay(it) }
     val bookingEnd = lottery.bookingEndDate?.toDate()?.time?.let { endOfDay(it) }
     val today = startOfDay(System.currentTimeMillis())
 
     // only days inside the booking window, not in the past and not already booked can be picked
-    val state = rememberDateRangePickerState(
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val start = pickerDateToLocal(utcTimeMillis, false)
-                val end = pickerDateToLocal(utcTimeMillis, true)
-                return (bookingStart == null || start >= bookingStart) &&
-                        (bookingEnd == null || end <= bookingEnd) &&
-                        start >= today &&
-                        !overlapsBookedDates(start, end, bookedDates)
-            }
-        }
-    )
+    val isSelectable: (Long) -> Boolean = { utcTimeMillis ->
+        val start = pickerDateToLocal(utcTimeMillis, false)
+        val end = pickerDateToLocal(utcTimeMillis, true)
+        (bookingStart == null || start >= bookingStart) &&
+                (bookingEnd == null || end <= bookingEnd) &&
+                start >= today &&
+                !overlapsBookedDates(start, end, bookedDates)
+    }
+    // coming back from the rules or recap step keeps what was picked before
+    var selectedStart by remember { mutableStateOf(initial?.let { localMillisToPickerDate(it.startMillis) }) }
+    var selectedEnd by remember { mutableStateOf(initial?.let { localMillisToPickerDate(it.endMillis) }) }
+    // open on the first month of the booking window instead of a past month
+    val initialMonth = lottery.bookingStartDate?.toDate()?.time
+        ?.let { maxOf(it, System.currentTimeMillis()) }
+        ?.let { localMillisToPickerDate(it) }
 
-    var guests by remember { mutableStateOf("1") }
+    var guests by remember { mutableStateOf(initial?.guests?.toString() ?: "1") }
     var inputError by remember { mutableStateOf<String?>(null) }
+    // measured so the next steps can be made the same size
+    val density = LocalDensity.current
+    var contentHeight by remember { mutableStateOf<Dp?>(null) }
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
-                enabled = !claiming,
+                modifier = Modifier.testTag("claimNextButton"),
                 onClick = {
-                    val start = state.selectedStartDateMillis
-                    val end = state.selectedEndDateMillis ?: start
+                    val start = selectedStart
+                    val end = selectedEnd ?: start
                     val guestCount = guests.toIntOrNull()
 
                     when {
@@ -752,28 +1007,38 @@ fun ClaimSpotDialog(
                             inputError = "Your dates include days that are already booked"
                         else -> {
                             inputError = null
-                            onClaim(
-                                pickerDateToLocal(start, false),
-                                pickerDateToLocal(end, true),
-                                guestCount
+                            onNext(
+                                PendingClaim(
+                                    startMillis = pickerDateToLocal(start, false),
+                                    endMillis = pickerDateToLocal(end, true),
+                                    guests = guestCount
+                                ),
+                                contentHeight ?: DEFAULT_STEP_HEIGHT
                             )
                         }
                     }
                 }
             ) {
-                Text(if (claiming) "Claiming..." else "Claim")
+                Text("Next")
             }
         },
         dismissButton = {
-            TextButton(enabled = !claiming, onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text("Back")
             }
         }
     ) {
-        Column {
-            DateRangePicker(
-                state = state,
-                modifier = Modifier.weight(1f),
+        Column(
+            modifier = Modifier.onSizeChanged {
+                contentHeight = with(density) { it.height.toDp() }
+            }
+        ) {
+            MonthRangePicker(
+                selectedStartMillis = selectedStart,
+                selectedEndMillis = selectedEnd,
+                isSelectable = isSelectable,
+                onSelectionChange = { s, e -> selectedStart = s; selectedEnd = e; inputError = null },
+                initialMonthMillis = initialMonth,
                 title = {
                     Text(
                         text = "Pick your dates at $campsiteName",
@@ -799,7 +1064,7 @@ fun ClaimSpotDialog(
                     .padding(horizontal = 16.dp)
             )
 
-            (inputError ?: error)?.let {
+            inputError?.let {
                 Text(
                     text = it,
                     color = MaterialTheme.colorScheme.error,
@@ -807,5 +1072,165 @@ fun ClaimSpotDialog(
                 )
             }
         }
+    }
+}
+
+// one-month range calendar with arrows to move between months
+private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
+
+private fun utcCalendar(): Calendar = Calendar.getInstance(UTC).apply { clear() }
+
+/** Months since year 0, so stepping back and forth is plain arithmetic. */
+private fun monthIndexOf(utcMillis: Long): Int {
+    val cal = Calendar.getInstance(UTC).apply { timeInMillis = utcMillis }
+    return cal.get(Calendar.YEAR) * 12 + cal.get(Calendar.MONTH)
+}
+
+private fun todayUtcMillis(): Long {
+    val local = Calendar.getInstance()
+    return utcCalendar().apply {
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
+
+/**
+ * Picks the next range after the user taps [day]. Days are midnight UTC millis,
+ * the same as the Material date pickers.
+ */
+private fun nextRangeSelection(start: Long?, end: Long?, day: Long): Pair<Long?, Long?> = when {
+    start == null || end != null -> day to null
+    day < start -> day to null
+    else -> start to day
+}
+
+/**
+ * A one-month calendar for picking a date range, with arrows to move between months.
+ * All millis are midnight UTC, like Material's DateRangePicker.
+ */
+@Composable
+private fun MonthRangePicker(
+    selectedStartMillis: Long?,
+    selectedEndMillis: Long?,
+    isSelectable: (Long) -> Boolean,
+    onSelectionChange: (Long?, Long?) -> Unit,
+    modifier: Modifier = Modifier,
+    initialMonthMillis: Long? = null,
+    title: (@Composable () -> Unit)? = null
+) {
+    var monthIndex by remember {
+        mutableIntStateOf(monthIndexOf(selectedStartMillis ?: initialMonthMillis ?: todayUtcMillis()))
+    }
+    val monthStart = utcCalendar().apply { set(monthIndex / 12, monthIndex % 12, 1) }
+    val daysInMonth = monthStart.getActualMaximum(Calendar.DAY_OF_MONTH)
+    // Sunday-first grid; blank cells before the 1st
+    val leadingBlanks = monthStart.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY
+    val monthLabel = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+        .apply { timeZone = UTC }
+        .format(Date(monthStart.timeInMillis))
+    val today = todayUtcMillis()
+
+    Column(modifier = modifier.padding(horizontal = 12.dp)) {
+        title?.invoke()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { monthIndex-- },
+                modifier = Modifier.semantics { contentDescription = "Previous month" }
+            ) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
+            Text(
+                text = monthLabel,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            IconButton(
+                onClick = { monthIndex++ },
+                modifier = Modifier.semantics { contentDescription = "Next month" }
+            ) { Text("›", style = MaterialTheme.typography.headlineMedium) }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("S", "M", "T", "W", "T", "F", "S").forEach {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                )
+            }
+        }
+
+        val cells = leadingBlanks + daysInMonth
+        val rows = (cells + 6) / 7
+        for (row in 0 until rows) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                for (col in 0 until 7) {
+                    val dayNumber = row * 7 + col - leadingBlanks + 1
+                    Box(modifier = Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                        if (dayNumber in 1..daysInMonth) {
+                            val dayMillis = (monthStart.clone() as Calendar)
+                                .apply { set(Calendar.DAY_OF_MONTH, dayNumber) }.timeInMillis
+                            DayCell(
+                                day = dayNumber,
+                                selectable = isSelectable(dayMillis),
+                                isToday = dayMillis == today,
+                                isEndpoint = dayMillis == selectedStartMillis || dayMillis == selectedEndMillis,
+                                inRange = selectedStartMillis != null && selectedEndMillis != null &&
+                                        dayMillis > selectedStartMillis && dayMillis < selectedEndMillis,
+                                onClick = {
+                                    val (s, e) = nextRangeSelection(selectedStartMillis, selectedEndMillis, dayMillis)
+                                    onSelectionChange(s, e)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(
+    day: Int,
+    selectable: Boolean,
+    isToday: Boolean,
+    isEndpoint: Boolean,
+    inRange: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val background = when {
+        isEndpoint -> colors.primary
+        inRange -> colors.secondaryContainer
+        else -> Color.Transparent
+    }
+    val textColor = when {
+        !selectable -> colors.onSurface.copy(alpha = 0.38f)
+        isEndpoint -> colors.onPrimary
+        inRange -> colors.onSecondaryContainer
+        isToday -> colors.primary
+        else -> colors.onSurface
+    }
+    Box(
+        modifier = Modifier
+            .padding(2.dp)
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(enabled = selectable, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = day.toString(),
+            color = textColor,
+            fontWeight = if (isToday || isEndpoint) FontWeight.Bold else FontWeight.Normal
+        )
     }
 }

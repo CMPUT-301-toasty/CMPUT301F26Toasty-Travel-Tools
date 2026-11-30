@@ -11,6 +11,8 @@ Issues:
 
 package com.example.toastytraveltools.view
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -35,6 +37,8 @@ import android.util.Log
 import androidx.compose.foundation.Image
 import com.example.toastytraveltools.R
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import com.google.firebase.firestore.FieldValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +59,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import com.example.toastytraveltools.controller.CampsiteRepository
+import com.example.toastytraveltools.controller.LotteryRepository
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,8 +73,13 @@ import com.example.toastytraveltools.model.Message
 import com.example.toastytraveltools.model.Reservation
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.core.graphics.createBitmap
+import kotlin.experimental.and
+import kotlin.experimental.xor
 
 
 // this screen appears when the user clicks on the specific row
@@ -95,13 +107,17 @@ fun updateScore(campsite: Campsite){
                 }
             }
             Log.d("Debug", "${scoreTotal} & ${scoreCount}")
-            // no scores -> 0.0 (same rule as ReservationRepository), never 0/0 = NaN
-            val average = averageRating(reservations.mapNotNull { it.reviewScore })
             FirebaseFirestore.getInstance()
                 .collection("campsites")
                 .document(campsite.id)
-                .update("rating", average)
-            campsite.rating = average
+                .update("rating", scoreTotal.toDouble()/scoreCount.toDouble())
+            //Log.d("ReservationDebug", "scoreTotal:, ${scoreTotal}")
+            //Log.d("ReservationDebug", "scoreTotal:, ${scoreCount}")
+            if (scoreCount == 0){
+                campsite.rating = 0.0
+            } else {
+                campsite.rating = scoreTotal.toDouble() / scoreCount.toDouble()
+            }
         }
         .addOnFailureListener {  }
 }
@@ -115,7 +131,9 @@ fun CampsiteDetailsScreen(
     onEditCampsite: (String) -> Unit = {},
     onCreateLottery: (String) -> Unit = {},
     onViewBookings: (String) -> Unit = {},
-    onCampsiteDeleted: () -> Unit = {}
+    onCampsiteDeleted: () -> Unit = {},
+    lotteryRepository: LotteryRepository? = null,
+    onLotteryClick: (String) -> Unit = {}
 ) {
     Log.d("ReviewsDebug", "Flow0")
     var campsite by remember { mutableStateOf<Campsite?>(null)}
@@ -124,10 +142,21 @@ fun CampsiteDetailsScreen(
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
     var reservations by remember { mutableStateOf(listOf<Reservation>()) }
     var campsiteRating by remember { mutableDoubleStateOf(0.0) }
-    // number of scored reviews; null until loaded
-    var reviewCount by remember { mutableStateOf<Int?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
+    // every lottery this campsite is in, listed for the owner so they can open one
+    var campsiteLotteries by remember { mutableStateOf(listOf<Lottery>()) }
+    val joinRepository = remember(lotteryRepository) { lotteryRepository ?: LotteryRepository() }
+    var qrCodeBool by remember { mutableStateOf<Boolean>(false)}
+
+    DisposableEffect(campsiteId, lotteryRepository) {
+        val registration = lotteryRepository?.listenToLotteriesForCampsite(
+            campsiteId = campsiteId,
+            onResult = { campsiteLotteries = it },
+            onFailure = { onError(it) }
+        )
+        onDispose { registration?.remove() }
+    }
 
     LaunchedEffect(campsiteId) {
         Log.d("ReviewsDebug", "Flow1")
@@ -161,15 +190,6 @@ fun CampsiteDetailsScreen(
 
     }
     updateScore(snapshot_campsite) //ensure accurate rating before opening campsite
-    // count scored reviews so the rating card can say "No reviews"; recount when the rating changes
-    LaunchedEffect(snapshot_campsite.name, campsiteRating) {
-        loadCampsiteReviews(
-            entrantId = deviceId,
-            campsite = snapshot_campsite,
-            onResult = { list -> reviewCount = list.count { it.reviewScore != null } },
-            onError = { reviewCount = null }
-        )
-    }
     // Instagram-style ownership: the device that listed the campsite owns it
     val isOwner = isCampsiteOwner(snapshot_campsite.ownerId, deviceId)
     Column(
@@ -243,7 +263,8 @@ fun CampsiteDetailsScreen(
                         style = MaterialTheme.typography.labelMedium
                     )
                     Text(
-                        text = ratingLabel(campsiteRating, reviewCount),
+                        //text = "${snapshot_campsite.rating}",
+                        text = "$campsiteRating",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -373,7 +394,10 @@ fun CampsiteDetailsScreen(
                 .addOnSuccessListener { snapshot ->
                     val now = Timestamp.now()
                     var activeLottery: Lottery? = null
-                    for (l in snapshot.toObjects(Lottery::class.java)) {
+                    for (document in snapshot.documents) {
+                        val l = document.toObject(Lottery::class.java)
+                            ?.apply { id = document.id }
+                            ?: continue
                         val start = l.registrationStart
                         val end = l.registrationEnd
                         if (start == null || end == null) {
@@ -452,21 +476,31 @@ fun CampsiteDetailsScreen(
                     }
                 }
                 else {
+                    // the owner can cap the waitlist; the join itself re-checks the cap in a transaction
+                    val waitlistFull = waitlistPlacesLeft(snapshot_lottery) == 0
                     Button(
                         shape = MaterialTheme.shapes.small,
-                        onClick = {FirebaseFirestore.getInstance()
-                            .collection("lotteries")
-                            .document(snapshot_lottery.id)
-                            .update("waitlist", FieldValue.arrayUnion(deviceId))
-                            .addOnSuccessListener {
-                                lottery = snapshot_lottery.copy(waitlist = snapshot_lottery.waitlist + deviceId)
-                            }
-                            .addOnFailureListener { onError(it) }
+                        enabled = !waitlistFull,
+                        onClick = {
+                            joinRepository.joinWaitlist(
+                                lotteryId = snapshot_lottery.id,
+                                entrantId = deviceId,
+                                onSuccess = {
+                                    lottery = snapshot_lottery.copy(waitlist = snapshot_lottery.waitlist + deviceId)
+                                },
+                                onFull = {
+                                    // someone took the last place first, show the full state
+                                    lottery = snapshot_lottery.copy(
+                                        waitlistCapacity = snapshot_lottery.waitlist.distinct().size
+                                    )
+                                },
+                                onFailure = { onError(it) }
+                            )
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
                     {
-                        Text(text = "Join")
+                        Text(text = if (waitlistFull) "Waitlist full" else "Join")
                     }
                 }
             }
@@ -477,6 +511,51 @@ fun CampsiteDetailsScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(16.dp)
                     )
+                }
+            }
+        }
+        if (isOwner) {
+            Text(
+                text = "Lotteries",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (campsiteLotteries.isEmpty()) {
+                Text(
+                    text = "No lotteries for this campsite yet",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            campsiteLotteries.forEach { l ->
+                LotteryListItem(lottery = l, onClick = { onLotteryClick(l.id) })
+            }
+        }
+        //display qr code button (Placeholder button)
+        Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.BottomEnd
+                ) {
+                    Button(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = {qrCodeBool = true},
+                        modifier = Modifier
+                            .height(36.dp)
+                    ) {
+                        Text(
+                            text = "Display QR Code",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             }
         }
@@ -674,6 +753,29 @@ fun CampsiteDetailsScreen(
         }
         displayReviews(snapshot_campsite,deviceId)
     }
+    //display qr code when set to true
+    if (qrCodeBool == true){
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                .clickable(enabled = true) {qrCodeBool = false},
+            contentAlignment = Alignment.Center
+        ){
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.6f)
+                    .fillMaxHeight(0.7f)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
+                    .padding(18.dp),
+                contentAlignment = Alignment.Center
+            ){
+                displayQrCode(snapshot_campsite.id)
+            }
+        }
+    }
 }
 
 fun loadCampsiteReviews(
@@ -834,3 +936,213 @@ fun reviewRow(reviewID: String?, rScore: Int, rOwner: String, rName: String = ""
 // true if the saved review looks like a "messages" document id
 // older reviews saved the text itself, and Firestore crashes on ids with a "/" in them
 fun isMessageId(saved: String): Boolean = saved.isNotBlank() && !saved.contains("/")
+
+fun generateQrCode(campsiteId: String): Bitmap{
+    //sources:
+    //https://kotlinlang.org/docs/characters.html#character-conversion
+    //https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-byte/
+    //https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/shl.html
+    //https://kotlinlang.org/docs/arrays.html
+    //https://www.thonky.com/qr-code-tutorial/error-correction-coding
+    //https://www.thonky.com/qr-code-tutorial/format-version-tables
+    //https://developer.android.com/reference/android/graphics/Bitmap
+    //https://developer.android.com/reference/android/graphics/Color
+    //https://www.youtube.com/watch?v=w5ebcowAJD8
+
+    val qrByteArray = mutableListOf(65.toByte())
+    val expTable = mutableListOf(1)
+    val logTable = Array<Int>(256) { 0 }
+    val gemeratorPolynomialTerms = mutableListOf(1)
+    val generatorPolynomialReverse = mutableListOf(1)
+    val generatorPolynomial = mutableListOf<Int>()
+    for (i in 1..254){
+        expTable.add(expTable[i-1]*2)
+        if(expTable[i] > 255){
+            expTable[i] = expTable[i] xor 285
+        }
+        logTable[expTable[i]] = i
+    }
+    //Log.d("QRCodeDebug", "expTable: ${expTable})")
+    for(i in 1..21){
+        gemeratorPolynomialTerms.add(gemeratorPolynomialTerms[i-1]*2)
+        if (gemeratorPolynomialTerms[i] > 255){
+            gemeratorPolynomialTerms[i] = gemeratorPolynomialTerms[i] xor 285
+        }
+    }
+    Log.d("QRCodeDebug", "gemeratorPolynomialTerms: ${gemeratorPolynomialTerms})")
+    for(i in 0..21){
+        generatorPolynomialReverse.add(1)
+        for(j in i downTo 1){
+            //multiply
+            generatorPolynomialReverse[j] = expTable[((logTable[generatorPolynomialReverse[j]] + logTable[gemeratorPolynomialTerms[i]]) % 255)]
+            //add
+            generatorPolynomialReverse[j] = generatorPolynomialReverse[j] xor generatorPolynomialReverse[j-1]
+        }
+        generatorPolynomialReverse[0] = expTable[((logTable[generatorPolynomialReverse[0]] + logTable[gemeratorPolynomialTerms[i]]) % 255)]
+        //Log.d("QRCodeDebug", "Iteration: ${i} generatorPolynomial: ${generatorPolynomialReverse})")
+    }
+    //Log.d("QRCodeDebug", "generatorPolynomialReverse: ${generatorPolynomialReverse})")
+    for (i in campsiteId){
+        qrByteArray.add((i.code).toByte())
+    }
+    qrByteArray.add(0.toByte())
+    var tempByte:Byte
+    for (i in 20 downTo 1){
+        tempByte = qrByteArray[i]
+        tempByte = (tempByte.toInt().shl(4)).toByte()
+        qrByteArray[i] = (qrByteArray[i].toInt().shr(4)).toByte()
+        qrByteArray[i + 1] = (tempByte.toInt() or qrByteArray[i+1].toInt()).toByte()
+    }
+    qrByteArray[1] = (qrByteArray[1].toInt() or 64).toByte()
+    Log.d("QRCodeDebug", "${qrByteArray})")
+
+    generatorPolynomialReverse[22] = 1
+    for (i in 22 downTo 0){
+        generatorPolynomial.add(generatorPolynomialReverse[i])
+    }
+    Log.d("QRCodeDebug", "qrByteArray: ${qrByteArray})")
+    val buffer = mutableListOf<Byte>()
+    for (i in 0..43){
+        if (i <= 21){
+            buffer.add(qrByteArray[i])
+        } else {
+            buffer.add(0.toByte())
+        }
+    }
+    Log.d("QRCodeDebug", "Buffer: ${buffer})")
+    Log.d("QRCodeDebug", "generatorPolynomial: ${generatorPolynomial})")
+    var leadingByte: Int
+    for (i in 0..21){
+        if (buffer[i].toInt() < 0){ //ensure no operation when lead buffer is 0
+            leadingByte = logTable[(256 + buffer[i].toInt())]
+        } else {
+            leadingByte = logTable[(buffer[i].toInt())]
+        }
+        for (j in i..22+i){ //xor the gen polynomials
+            buffer[j] = expTable[(logTable[generatorPolynomial[j-i]] + leadingByte) % 255].toByte() xor buffer[j]
+        }
+        //Log.d("QRCodeDebug", "Iteration: ${i} buffer: ${buffer})")
+    }
+    Log.d("QRCodeDebug", "Xor-ed buffer: ${buffer})")
+    for (i in 0..21){
+        buffer[i] = qrByteArray[i]
+    }
+    Log.d("QRCodeDebug", "Final Qr Code: ${buffer})")
+
+    //this is what we will input for out bit map, with the position squares, alignment squares, and the timing patters filled in already
+    val qrByteMatrix = mutableListOf<Byte>(
+        1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, //0  (0-24)
+//                              14
+        1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, //1  (25-49)
+//                              13
+        1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, //2  (50-74)
+//                              12
+        1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, //3  (75-99)
+//                              11
+        1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, //4  (100-124)
+//                              10
+        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, //5  (125-149)
+//                              9
+        1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, //6T (150-174)
+//                              T
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //7  (175-199)
+//                              8
+        0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 1, 1, //8  (200-224) Format Info: 01 101 0101011111 -> 0  1  1  0  1  0  1  0  1  0  1  1  1  1  1
+//      0  1  2  3  4  5  T  6  7                          7  8  9  10 11 12 13 14                             E  M   BCH           0  1  2  3  4  5  6  7  8  9  10 11 12 13 14
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //9  (225-249)
+//
+        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //10 (250-274)
+//
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //11 (275-299)
+//
+        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //12 (300-324)
+//
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //13 (325-349)
+//
+        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //14 (350-374)
+//
+        0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //15 (375-399)
+//
+        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, //16 (400-424)
+//
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, //17 (425-449)
+//
+        1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, //18 (450-474)
+//                              6
+        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, //19 (475-499)
+//                              5
+        1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, //20 (500-524)
+//                              4
+        1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //21 (525-549)
+//                              3
+        1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //22 (550-574)
+//                              2
+        1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //23 (575-599)
+//                              1
+        1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0  //24 (600-624)   the qr code will start here
+        //  0  1  2  3  4  5  6T 7 8(0)9  10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+    )
+    val bitLocations = mutableListOf( //pain
+        624,623,599,598,574,573,549,548,524,523,499,498,474,473,449,448,424,423,399,398,374,373,349,348,324,323,299,298,274,273,249,248,247,246,272,271,
+        297,296,322,321,347,346,372,371,397,396,422,421,447,446,472,471,497,496,522,521,547,546,572,571,597,596,622,621,620,619,595,594,570,569,545,544,
+        395,394,370,369,345,344,320,319,295,294,270,269,245,244,243,242,268,267,293,292,318,317,343,342,368,367,393,392,543,542,568,567,593,592,618,617,
+        616,615,591,590,566,565,541,540,515,490,465,440,415,391,390,366,365,341,340,316,315,291,290,266,265,241,240,216,215,191,190,141,140,116,115,91,90,
+        66,65,41,40,16,15,14,13,39,38,64,63,89,88,114,113,139,138,189,188,214,213,239,238,264,263,289,288,314,313,339,338,364,363,389,388,414,413,439,438,
+        464,463,489,488,514,513,539,538,564,563,589,588,614,613,612,611,587,586,562,561,537,536,512, 511,487,486,462,461,437,436,412,411,387,386,362,361,337,
+        336,312,311,287,286,262,261,237,236,212,211,187,186,137,136,112,111,87,86,62,61,37,36,12,11,10,9,35,34,60,59,85,84,110,109,135,134,185,184,210,209,235,
+        234,260,259,285,284,310,309,335,334,360,359,385,384,410,409,435,434,460,459,485,484,510,509,535,534,560,559,585,584,610,609,408,407,383,382,358,357,333,332,
+        308,307,283,282,258,257,233,232,230,229,255,254,280,279,305,304,330,329,355,354,380,379,405,404,403,402,378,377,353,352,328,327,303,302,278,277,253,252,228,
+        227,226,225,251,250,276,275,301,300,326
+    )
+    // mask formula is: (row + col) mod 2 = 0 then flip)
+    // col is equal to location mod 24
+    // row is equal to (location - (location mod 24))/25
+    for (i in 0..43){
+        for (j in 0..7){
+            if(((bitLocations[i*8 + j] % 25) + //col
+                        (bitLocations[i*8 + j] - (bitLocations[i*8 + j] % 25))/25) //row
+                % 2 == 1) //no flip
+            {
+                if(buffer[i] and (128.ushr(j)).toByte() != 0.toByte()){
+                    qrByteMatrix[bitLocations[i*8 + j]] = 1.toByte()
+                }
+            } else { //do the flip
+                if(buffer[i] and (128.ushr(j)).toByte() == 0.toByte()){
+                    qrByteMatrix[bitLocations[i*8 + j]] = 1.toByte()
+                }
+            }
+        }
+    }
+    Log.d("QRCodeDebug", "qrByteMatrix: ${qrByteMatrix})")
+
+    val qrBitmap = mutableListOf<Int>() //Contains the colours in the qr bitmap
+    for (i in qrByteMatrix){
+        if (i == 1.toByte()){
+            qrBitmap.add(Color.BLACK)
+        } else {
+            qrBitmap.add(Color.WHITE)
+        }
+    }
+    return Bitmap.createBitmap(qrBitmap.toIntArray(),0,25,25,25,Bitmap.Config.RGB_565)
+}
+
+@Composable
+fun displayQrCode(campsiteId: String){
+    var qrDisplay by remember { mutableStateOf<Bitmap>(createBitmap(1,1)) }
+    var done by remember { mutableStateOf<Boolean>(false) }
+    LaunchedEffect(campsiteId) {
+        qrDisplay = generateQrCode(campsiteId)
+        done = true
+    }
+
+    if (done == false){
+        return
+    }
+    Image(
+        bitmap = qrDisplay.asImageBitmap(),
+        contentDescription = "QR Code",
+        modifier = Modifier.size(200.dp),
+        filterQuality = FilterQuality.None // Keeps QR edges sharp
+    )
+
+}

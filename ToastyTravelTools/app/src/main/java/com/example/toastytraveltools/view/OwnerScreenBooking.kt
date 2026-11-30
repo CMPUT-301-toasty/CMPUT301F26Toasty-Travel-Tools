@@ -1,17 +1,8 @@
 package com.example.toastytraveltools.view
 
 import androidx.compose.foundation.BorderStroke
-
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -39,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.toastytraveltools.model.Reservation
 import com.example.toastytraveltools.controller.CampsiteRepository
+import com.example.toastytraveltools.view.components.OwnerTab
+import com.example.toastytraveltools.view.components.ToastyOwnerBottomBar
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
@@ -103,7 +96,10 @@ fun loadOwnerReservations(
                                 endDate = doc.get("endDate").asReservationTimestamp(),
                                 guests = (doc.get("guests") as? Number)?.toInt() ?: 0,
                                 reviewScore = (doc.get("reviewScore") as? Number)?.toInt(),
-                                status = doc.getString("status") ?: doc.getString("Status") ?: "active"
+                                status = doc.getString("status") ?: doc.getString("Status") ?: "active",
+                                rulesAccepted = doc.getBoolean("rulesAccepted") ?: false,
+                                rulesAcceptedAt = doc.getTimestamp("rulesAcceptedAt"),
+                                acceptedRules = (doc.get("acceptedRules") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
                             )
                         } else {
                             null
@@ -119,11 +115,15 @@ fun loadOwnerReservations(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerScreenBooking(
-    onNavigateBack: () -> Unit,
+    onNavigateBack: () -> Unit = {},
     userId: String,
     onMessageClick: (String) -> Unit = {},
     campsiteIdFilter: String? = null,
-    campsiteRepository: CampsiteRepository? = null
+    campsiteRepository: CampsiteRepository? = null,
+    onSwitchToEntrantMode: () -> Unit = {},
+    onSitesClick: () -> Unit = {},
+    onLotteriesClick: () -> Unit = {},
+    onBookingsClick: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf("active") } // "active", "past", "canceled"
     var reservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
@@ -219,13 +219,32 @@ fun OwnerScreenBooking(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (filterName != null) "Bookings · $filterName" else "Bookings for my campsites")
+                    Column {
+                        Text(
+                            text = "FIELDNOTE · OWNER",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = if (filterName != null) "Bookings · $filterName" else "Reservations",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 },
-                navigationIcon = {
-                    TextButton(onClick = onNavigateBack) {
-                        Text("Back")
+                actions = {
+                    TextButton(onClick = onSwitchToEntrantMode) {
+                        Text("← Entrant Mode")
                     }
                 }
+            )
+        },
+        bottomBar = {
+            ToastyOwnerBottomBar(
+                selected = OwnerTab.Bookings,
+                onSitesClick = onSitesClick,
+                onLotteriesClick = onLotteriesClick,
+                onBookingsClick = onBookingsClick
             )
         }
     ) { innerPadding ->
@@ -283,6 +302,12 @@ fun OwnerScreenBooking(
                 }
             }
 
+            Text(
+                text = "${shown.size} $selectedTab · sorted by check-in date",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
             // Reservation list
             if (isLoading || waitingForFilter) {
                 Box(
@@ -295,7 +320,7 @@ fun OwnerScreenBooking(
                 }
             } else if (shown.isEmpty()) {
                 val emptyMessage = when (selectedTab) {
-                    "active" -> "No active reservations"
+                    "active" -> if (campsiteIdFilter != null) "No booked dates" else "No active reservations"
                     "past" -> "No past reservations"
                     "canceled" -> "No canceled reservations"
                     else -> "No reservations"
@@ -324,12 +349,13 @@ fun OwnerScreenBooking(
                                     fontWeight = FontWeight.Bold
                                 )
 
-                                if (reservation.entrantName.isNotBlank()) {
-                                    Text(
-                                        text = "Booked by: ${reservation.entrantName}",
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
+
+                                val entrantName = rememberEntrantName(reservation.entrant_id, reservation.entrantName)
+                                Text(
+                                    text = "Booked by: ${entrantName.ifBlank { "Unknown entrant" }}",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+
 
                                 if (reservation.location.isNotBlank()) {
                                     Text(
@@ -366,7 +392,7 @@ fun OwnerScreenBooking(
                                         .padding(top = 8.dp),
                                     shape = MaterialTheme.shapes.small
                                 ) {
-                                    Text("Message ${reservation.entrantName.ifBlank { "entrant" }}")
+                                    Text("Message ${entrantName.ifBlank { "entrant" }}")
                                 }
 
                                 if (selectedTab == "active") {
@@ -391,4 +417,23 @@ fun OwnerScreenBooking(
             }
         }
     }
+}
+/**
+ * Saves name of the entrant the booking is for. Uses the name saved on the
+ * reservation, or looks it up from their profile if none was saved.
+ */
+@Composable
+private fun rememberEntrantName(entrantId: String, savedName: String): String {
+    var name by remember(entrantId, savedName) { mutableStateOf(savedName) }
+    LaunchedEffect(entrantId, savedName) {
+        if (savedName.isNotBlank() || entrantId.isBlank()) return@LaunchedEffect
+        FirebaseFirestore.getInstance()
+            .collection("entrants")
+            .document(entrantId)
+            .get()
+            .addOnSuccessListener { doc ->
+                doc.getString("name")?.takeIf { it.isNotBlank() }?.let { name = it }
+            }
+    }
+    return name
 }

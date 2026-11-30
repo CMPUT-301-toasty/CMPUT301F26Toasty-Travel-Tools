@@ -16,9 +16,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.example.toastytraveltools.model.AdminProfile
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.WriteBatch
-import com.google.firebase.storage.FirebaseStorage
 import com.google.android.gms.tasks.Tasks
-
+import com.example.toastytraveltools.controller.CampsiteRepository
+import com.example.toastytraveltools.model.Campsite
+import com.google.firebase.storage.FirebaseStorage
 /**
  * Removes an entrant's profile and associated Firestore records.
  */
@@ -141,6 +142,69 @@ fun removeEntrantProfile(
         .addOnFailureListener { onError(it) }
 }
 
+
+fun removeOwnerAndCampsitesFromAdminProfiles(
+    ownerId: String,
+    onDeleted: () -> Unit,
+    onError: (Exception) -> Unit
+) {
+    val db = FirebaseFirestore.getInstance()
+    val repository = CampsiteRepository()
+
+    db.collection("campsites")
+        .whereEqualTo("ownerId", ownerId)
+        .get()
+        .addOnSuccessListener { snapshot ->
+
+            val campsites = snapshot.documents.map { document ->
+                Campsite(
+                    id = document.id,
+                    name = document.getString("name") ?: "",
+                    description = document.getString("description") ?: "",
+                    location = document.getString("location") ?: "",
+                    occupancyLimit = (document.getLong("occupancyLimit") ?: 0L).toInt(),
+                    imageUrls = document.get("imageUrls") as? List<String> ?: emptyList(),
+                    rating = document.getDouble("rating") ?: 0.0,
+                    tags = document.get("tags") as? List<String> ?: emptyList(),
+                    qrCodeUrl = document.getString("qrCodeUrl") ?: "",
+                    ownerId = ownerId
+                )
+            }
+
+            fun deleteNext(index: Int) {
+                if (index >= campsites.size) {
+                    db.collection("entrants")
+                        .document(ownerId)
+                        .delete()
+                        .addOnSuccessListener {
+                            FirebaseStorage.getInstance()
+                                .reference
+                                .child("profile_images/$ownerId.jpg")
+                                .delete()
+                                .addOnCompleteListener {
+                                    onDeleted()
+                                }
+                        }
+                        .addOnFailureListener { onError(it) }
+
+                    return
+                }
+
+                repository.deleteCampsiteAndRelatedData(
+                    campsite = campsites[index],
+                    onSuccess = {
+                        deleteNext(index + 1)
+                    },
+                    onFailure = { error ->
+                        onError(error)
+                    }
+                )
+            }
+
+            deleteNext(0)
+        }
+        .addOnFailureListener { onError(it) }
+}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminProfilesScreen(onBack: () -> Unit) {
@@ -345,8 +409,8 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                     }
 
                     // Only Entrant profiles can be removed here.
+// Remove entrant profiles.
                     if (profile.role.equals("entrant", ignoreCase = true)) {
-
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Button(
@@ -362,6 +426,26 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Remove Profile")
+                        }
+                    }
+
+// Remove violating owners.
+                    if (profile.role.equals("owner", ignoreCase = true)) {
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Button(
+                            shape = MaterialTheme.shapes.small,
+                            onClick = {
+                                deleteError = null
+                                showDeleteConfirmation = true
+                            },
+                            enabled = !isDeleting,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Remove Owner")
                         }
                     }
 
@@ -388,13 +472,24 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                 }
             },
             title = {
-                Text("Remove Profile?")
+                Text(
+                    if (profile.role.equals("owner", ignoreCase = true))
+                        "Remove Owner?"
+                    else
+                        "Remove Profile?"
+                )
             },
             text = {
                 Text(
-                    "Are you sure you want to remove ${profile.name}? " +
-                            "Their reservations and lottery entries will also be removed. " +
-                            "This action cannot be undone."
+                    if (profile.role.equals("owner", ignoreCase = true)) {
+                        "Are you sure you want to remove ${profile.name}? " +
+                                "All their campsites and related reservations and lottery references will also be removed. " +
+                                "This action cannot be undone."
+                    } else {
+                        "Are you sure you want to remove ${profile.name}? " +
+                                "Their reservations and lottery entries will also be removed. " +
+                                "This action cannot be undone."
+                    }
                 )
             },
             confirmButton = {
@@ -403,21 +498,39 @@ fun AdminProfilesScreen(onBack: () -> Unit) {
                     onClick = {
                         isDeleting = true
 
-                        removeEntrantProfile(
-                            userId = profile.id,
-                            onDeleted = {
-                                isDeleting = false
-                                showDeleteConfirmation = false
-                                selectedProfile = null
-                                deleteError = null
-                            },
-                            onError = { error ->
-                                isDeleting = false
-                                deleteError = error.localizedMessage
-                                    ?: "Could not remove profile."
-                                showDeleteConfirmation = false
-                            }
-                        )
+                        if (profile.role.equals("owner", ignoreCase = true)) {
+                            removeOwnerAndCampsitesFromAdminProfiles(
+                                ownerId = profile.id,
+                                onDeleted = {
+                                    isDeleting = false
+                                    showDeleteConfirmation = false
+                                    selectedProfile = null
+                                    deleteError = null
+                                },
+                                onError = { error ->
+                                    isDeleting = false
+                                    deleteError = error.localizedMessage
+                                        ?: "Could not remove owner."
+                                    showDeleteConfirmation = false
+                                }
+                            )
+                        } else {
+                            removeEntrantProfile(
+                                userId = profile.id,
+                                onDeleted = {
+                                    isDeleting = false
+                                    showDeleteConfirmation = false
+                                    selectedProfile = null
+                                    deleteError = null
+                                },
+                                onError = { error ->
+                                    isDeleting = false
+                                    deleteError = error.localizedMessage
+                                        ?: "Could not remove profile."
+                                    showDeleteConfirmation = false
+                                }
+                            )
+                        }
                     }
                 ) {
                     Text(

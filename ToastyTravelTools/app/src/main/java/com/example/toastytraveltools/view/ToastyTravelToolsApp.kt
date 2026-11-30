@@ -36,7 +36,9 @@ import com.example.toastytraveltools.view.components.rememberIsAdmin
 import com.example.toastytraveltools.controller.CampsiteRepository
 import com.example.toastytraveltools.controller.LotteryRepository
 import com.example.toastytraveltools.controller.ReservationRepository
+import com.example.toastytraveltools.model.Lottery
 import com.example.toastytraveltools.model.Reservation
+import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
 fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
@@ -135,9 +137,83 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 onEditCampsite = { id -> navController.navigate("owner_edit_campsite?campsiteId=$id") },
                 onCreateLottery = { id -> navController.navigate("owner_create_lottery?campsiteId=$id") },
                 onViewBookings = { id -> navController.navigate("owner_booking?campsiteId=$id") },
-                onCampsiteDeleted = { goToExplore() }
+                onCampsiteDeleted = { goToExplore() },
+                lotteryRepository = lotteryRepository,
+                onLotteryClick = { id -> navController.navigate("lottery/$id") }
             )
         }
+
+        // Lottery details, opened from the Lotteries list on a campsite's Details page
+        composable("lottery/{lotteryId}") { backStackEntry ->
+            LotteryDetailsScreen(
+                lotteryId = backStackEntry.arguments?.getString("lotteryId") ?: "",
+                lotteryRepository = lotteryRepository,
+                campsiteRepository = campsiteRepository,
+                onBack = { navController.popBackStack() },
+                onEditLottery = { id -> navController.navigate("lottery/$id/edit") }
+            )
+        }
+
+        // Edit a lottery, opened from the lottery details screen (owner only)
+        composable("lottery/{lotteryId}/edit") { backStackEntry ->
+            EditLotteryScreen(
+                lotteryId = backStackEntry.arguments?.getString("lotteryId") ?: "",
+                lotteryRepository = lotteryRepository,
+                campsiteRepository = campsiteRepository,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // Owner screens matching Manager/Owner mode design
+        composable("owner_sites") {
+            val mySites = ownedCampsites(campsiteRepository.campsites, deviceId)
+            OwnerSitesScreen(
+                myCampsites = mySites,
+                onCampsiteClick = { id -> navController.navigate("details/$id") },
+                onAddCampsiteClick = { navController.navigate("owner_add") },
+                onSwitchToEntrantMode = { goToExplore() },
+                onSitesClick = { navController.navigate("owner_sites") },
+                onLotteriesClick = { navController.navigate("owner_lottery") },
+                onBookingsClick = { navController.navigate("owner_booking") }
+            )
+        }
+
+        composable("owner_lottery") {
+            val mySites = ownedCampsites(campsiteRepository.campsites, deviceId)
+            var myLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+            DisposableEffect(deviceId) {
+                val listener = FirebaseFirestore.getInstance()
+                    .collection("lotteries")
+                    .whereEqualTo("ownerId", deviceId)
+                    .addSnapshotListener { snapshot, _ ->
+                        if (snapshot != null) {
+                            myLotteries = snapshot.documents
+                                .mapNotNull { doc -> doc.toObject(Lottery::class.java)?.apply { id = doc.id } }
+                                .sortedByDescending { it.registrationStart?.seconds ?: 0L }
+                        }
+                    }
+                onDispose { listener.remove() }
+            }
+            OwnerLotteriesScreen(
+                myLotteries = myLotteries,
+                myCampsites = mySites,
+                onLotteryClick = { id -> navController.navigate("lottery/$id") },
+                onCreateLotteryClick = { navController.navigate("owner_create_lottery") },
+                onSentNotificationsClick = { navController.navigate("owner_sent_notifications") },
+                onSwitchToEntrantMode = { goToExplore() },
+                onSitesClick = { navController.navigate("owner_sites") },
+                onLotteriesClick = { navController.navigate("owner_lottery") },
+                onBookingsClick = { navController.navigate("owner_booking") }
+            )
+        }
+
+        composable("owner_sent_notifications") {
+            OwnerSentNotificationsScreen(
+                ownerId = deviceId,   // must match the ownerId written in sendWaitlistNotification
+                onBack = { navController.popBackStack() }
+            )
+        }
+
 
         // Owner forms. Anyone can list a campsite; ownerId is this device's id.
         composable("owner_add") {
@@ -171,7 +247,11 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 userId = deviceId,
                 onMessageClick = { id -> navController.navigate("chat/$id") },
                 campsiteIdFilter = backStackEntry.arguments?.getString("campsiteId"),
-                campsiteRepository = campsiteRepository
+                campsiteRepository = campsiteRepository,
+                onSwitchToEntrantMode = { goToExplore() },
+                onSitesClick = { navController.navigate("owner_sites") },
+                onLotteriesClick = { navController.navigate("owner_lottery") },
+                onBookingsClick = { navController.navigate("owner_booking") }
             )
         }
 
@@ -209,6 +289,18 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
             adminOnly {
                 AdminReviewsScreen(
                     reservationRepository = reservationRepository,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+        composable("admin_notification_logs") {
+            AdminNotificationLogsScreen(
+                onBack = { navController.navigate("admin") }
+            )
+        }
+        composable("admin_message_logs") {
+            adminOnly {
+                AdminMessageLogsScreen(
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -264,7 +356,10 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 onCampsiteClick = { campsiteId -> navController.navigate("details/$campsiteId") },
                 onOwnerBookingsClick = { navController.navigate("owner_booking") },
                 onAddCampsiteClick = { navController.navigate("owner_add") },
-                onAdminClick = { navController.navigate("admin") }
+                onAdminClick = { navController.navigate("admin") },
+                onCreateLotteryClick = { navController.navigate("owner_create_lottery") },
+                onLotteryClick = { lotteryId -> navController.navigate("lottery/$lotteryId") },
+                onManagerModeClick = { navController.navigate("owner_sites") }
             )
         }
 
