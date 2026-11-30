@@ -532,7 +532,7 @@ fun CampsiteDetailsScreen(
                 LotteryListItem(lottery = l, onClick = { onLotteryClick(l.id) })
             }
         }
-        //display qr code button (Placeholder button)
+        //display qr code button
         Card(border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -544,12 +544,12 @@ fun CampsiteDetailsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.BottomEnd
                 ) {
                     Button(
                         shape = MaterialTheme.shapes.small,
                         onClick = {qrCodeBool = true},
                         modifier = Modifier
+                            .fillMaxWidth()
                             .height(36.dp)
                     ) {
                         Text(
@@ -1059,13 +1059,13 @@ fun generateQrCode(campsiteId: String): Bitmap{
         0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //12 (300-324)
 //
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //13 (325-349)
-//
-        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //14 (350-374)
-//
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //15 (375-399)
-//
-        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, //16 (400-424)
-//
+//      R  end
+        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //14 (350-374)
+//      R  R
+        0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //15 (375-399)
+//      R  R
+        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, //16 (400-424)
+//      R  R
         0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, //17 (425-449)
 //
         1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, //18 (450-474)
@@ -1096,8 +1096,8 @@ fun generateQrCode(campsiteId: String): Bitmap{
         227,226,225,251,250,276,275,301,300,326
     )
     // mask formula is: (row + col) mod 2 = 0 then flip)
-    // col is equal to location mod 24
-    // row is equal to (location - (location mod 24))/25
+    // col is equal to location mod 25
+    // row is equal to (location - (location mod 25))/25
     for (i in 0..43){
         for (j in 0..7){
             if(((bitLocations[i*8 + j] % 25) + //col
