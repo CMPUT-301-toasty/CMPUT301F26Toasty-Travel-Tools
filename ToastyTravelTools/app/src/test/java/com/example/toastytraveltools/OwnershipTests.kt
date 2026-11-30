@@ -13,21 +13,20 @@ import org.junit.Test
 class OwnershipTests {
 
     @Test
-    fun owner_isTheDeviceThatListedTheCampsite() {
-        assertTrue(isCampsiteOwner(ownerId = "device-a", deviceId = "device-a"))
-    }
-
-    @Test
-    fun otherDevice_isNotOwner() {
-        assertFalse(isCampsiteOwner(ownerId = "device-a", deviceId = "device-b"))
-    }
-
-    @Test
-    fun blankIds_neverMatch() {
-        // legacy campsites have no ownerId; a missing device id must not claim them
-        assertFalse(isCampsiteOwner(ownerId = "", deviceId = ""))
-        assertFalse(isCampsiteOwner(ownerId = "", deviceId = "device-a"))
-        assertFalse(isCampsiteOwner(ownerId = "device-a", deviceId = ""))
+    fun isCampsiteOwner_onlyTheSameNonBlankDevice() {
+        val cases = listOf(
+            ("device-a" to "device-a") to true,
+            ("device-a" to "device-b") to false,
+            ("device-a" to "DEVICE-A") to false,  // ids are case-sensitive
+            // legacy campsites have no ownerId; a missing device id must not claim them
+            ("" to "") to false,
+            ("  " to "  ") to false,
+            ("" to "device-a") to false,
+            ("device-a" to "") to false
+        )
+        for ((ids, expected) in cases) {
+            assertEquals("case=$ids", expected, isCampsiteOwner(ownerId = ids.first, deviceId = ids.second))
+        }
     }
 
     @Test

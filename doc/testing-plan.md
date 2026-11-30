@@ -59,7 +59,7 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | displayQrCode | view/CampsiteDetailsScreen.kt | C | – | test: QR image appears with its content description |
 | displayReviews | view/CampsiteDetailsScreen.kt | C | – | defer (Firestore); extract `reviewsFromOthers` |
 | generateQrCode | view/CampsiteDetailsScreen.kt | B | – | extract `qrCodeModules` (A\*, uses `Log`) |
-| isMessageId | view/CampsiteDetailsScreen.kt | A | – | unit test |
+| isMessageId | view/CampsiteDetailsScreen.kt | A | – | **tested**: ReviewTests |
 | loadCampsiteReviews | view/CampsiteDetailsScreen.kt | B | – | defer: single query |
 | reviewRow | view/CampsiteDetailsScreen.kt | C | – | defer: two Firestore reads before anything renders |
 | updateScore | view/CampsiteDetailsScreen.kt | B | – | extract `campsiteAverageRating` (+ regression for PR #157) |
@@ -71,43 +71,43 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | CampsiteRulesEditor | view/CampsiteRules.kt | C | – | test add (trim, blank blocked) + remove |
 | RulesAgreement | view/CampsiteRules.kt | C | – | test hidden with no rules, checkbox toggles |
 | addRule | view/CampsiteRules.kt | D | – | local function inside a Composable (covered by editor UI test) |
-| canConfirmReservation | view/CampsiteRules.kt | A | CampsiteRulesTests | decision table |
-| cleanRules | view/CampsiteRules.kt | A | CampsiteRulesTests | add boundaries |
+| canConfirmReservation | view/CampsiteRules.kt | A | CampsiteRulesTests | **tested**: CampsiteRulesTests |
+| cleanRules | view/CampsiteRules.kt | A | CampsiteRulesTests | **tested**: CampsiteRulesTests |
 | CancellationScreen | view/CancellationScreen.kt | C | – | test render + Home |
-| cancellationToCsv | view/CancellationScreen.kt | A | – | unit test (quoting, dates) |
+| cancellationToCsv | view/CancellationScreen.kt | A | – | **tested**: CsvExportTests |
 | ChatScreen | view/ChatScreen.kt | C | – | defer: listens to Firestore inside the screen |
 | ConfirmationScreen | view/ConfirmationScreen.kt | C | – | test render + Home |
-| reservationToCsv | view/ConfirmationScreen.kt | A | – | unit test (quoting); dates bug logged |
+| reservationToCsv | view/ConfirmationScreen.kt | A | – | **tested**: CsvExportTests (+1 @Ignore, bug #1) |
 | EditLotteryScreen | view/EditLotteryScreen.kt | C | – | defer: loads the lottery from Firestore; validation is `validateLotteryEdit` |
-| formatLotteryInputDate | view/EditLotteryScreen.kt | A | EditLotteryTests | round-trip |
-| isLotteryDrawn | view/EditLotteryScreen.kt | A | indirectly | unit test |
-| lotteryEditInputFrom | view/EditLotteryScreen.kt | A | EditLotteryTests | add zero-winners case |
-| parseLotteryDate | view/EditLotteryScreen.kt | A | EditLotteryTests | partitions + round-trip |
-| validateLotteryEdit | view/EditLotteryScreen.kt | A | EditLotteryTests | fill decision-table gaps |
+| formatLotteryInputDate | view/EditLotteryScreen.kt | A | EditLotteryTests | **tested**: EditLotteryTests |
+| isLotteryDrawn | view/EditLotteryScreen.kt | A | indirectly | **tested**: EditLotteryTests |
+| lotteryEditInputFrom | view/EditLotteryScreen.kt | A | EditLotteryTests | **tested**: EditLotteryTests |
+| parseLotteryDate | view/EditLotteryScreen.kt | A | EditLotteryTests | **tested**: EditLotteryTests |
+| validateLotteryEdit | view/EditLotteryScreen.kt | A | EditLotteryTests | **tested**: EditLotteryTests |
 | FirstRunProfileDialog | view/FirstRunProfileDialog.kt | C | – | defer: reads/writes Firestore inside the dialog |
 | LotteryDetailsScreen | view/LotteryDetailsScreen.kt | C | – | defer: live repositories + Firestore |
 | LotteryListItem | view/LotteryDetailsScreen.kt | C | – | test render + click |
-| lotteryEntrantCount | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | add duplicates case |
-| lotteryHeading | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | add lotteryName fallback |
-| lotteryWinnerCount | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | ok |
-| registrationState | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | add exact boundaries |
-| registrationSummary | view/LotteryDetailsScreen.kt | A | – | unit test |
+| lotteryEntrantCount | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
+| lotteryHeading | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
+| lotteryWinnerCount | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
+| registrationState | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
+| registrationSummary | view/LotteryDetailsScreen.kt | A | – | **tested**: LotteryTextTests |
 | sendWaitlistNotification | view/LotteryDetailsScreen.kt | B | – | defer: per-entrant Firestore reads, counting only |
-| waitlistPlacesLeft | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | ok |
+| waitlistPlacesLeft | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
 | claimLotterySpot | view/LotteryDraw.kt | B | – | extract `claimRequestProblem`, `lotteryClaimProblem` |
 | declineLotterySpot | view/LotteryDraw.kt | B | – | extract `lotteryDeclineProblem` |
 | drawDueLotteries | view/LotteryDraw.kt | B | – | extract `isDueForDraw` |
 | drawLottery | view/LotteryDraw.kt | B | – | extract `lotteryDrawProblem`, `pickLotteryWinners` |
-| endOfDay | view/LotteryDraw.kt | A | – | unit test + invariant |
-| hasAvailableDates | view/LotteryDraw.kt | A | – | unit test (add `now` parameter) |
+| endOfDay | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
+| hasAvailableDates | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
 | listenForLotteryLosses | view/LotteryDraw.kt | B | – | extract `needsLossNotice` |
 | listenForLotteryWins | view/LotteryDraw.kt | B | – | extract `needsWinNotice` |
 | loadBookedDates | view/LotteryDraw.kt | B | – | defer query; make `toBookingMillis` internal and test it |
 | loadCampsiteName | view/LotteryDraw.kt | B | – | defer: single read |
 | loadClaimableLotteries | view/LotteryDraw.kt | B | – | extract `isClaimableBy` |
 | loadLotteryCampsites | view/LotteryDraw.kt | B | – | defer: reads only |
-| overlapsBookedDates | view/LotteryDraw.kt | A | – | boundaries |
-| startOfDay | view/LotteryDraw.kt | A | – | unit test + invariant |
+| overlapsBookedDates | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
+| startOfDay | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
 | canPost | view/LotteryNotifier.kt | D | – | Android permission/SDK check, framework glue |
 | send (LotteryNotifier) | view/LotteryNotifier.kt | B | – | extract `lotteryResultText` |
 | OwnerLotteriesScreen | view/OwnerLotteriesScreen.kt | C | – | test render, empty, clicks, bottom bar |
@@ -118,32 +118,32 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | OwnerScreenAddCampsite | view/OwnerScreens.kt | C | UITests (empty submit) | add rules editor + image picker visible |
 | OwnerScreenCreateLottery | view/OwnerScreens.kt | C | UITests (empty submit) | keep |
 | OwnerScreenEditCampsite | view/OwnerScreens.kt | C | – | defer: loads campsite from live repository |
-| firstBookingDay | view/OwnerScreens.kt | A | LotteryDatePickerTests | add leap day |
-| lotteryDayToPickerMillis | view/OwnerScreens.kt | A | LotteryDatePickerTests | round-trip |
-| pickerMillisToLotteryDay | view/OwnerScreens.kt | A | LotteryDatePickerTests | round-trip |
+| firstBookingDay | view/OwnerScreens.kt | A | LotteryDatePickerTests | **tested**: LotteryDatePickerTests |
+| lotteryDayToPickerMillis | view/OwnerScreens.kt | A | LotteryDatePickerTests | **tested**: LotteryDatePickerTests |
+| pickerMillisToLotteryDay | view/OwnerScreens.kt | A | LotteryDatePickerTests | **tested**: LotteryDatePickerTests |
 | todayLotteryDay | view/OwnerScreens.kt | D | – | one-line format of "now"; no logic of its own |
 | OwnerSentNotificationsScreen | view/OwnerSentNotificationsScreen.kt | C | – | defer: listens to Firestore inside the screen |
 | OwnerSitesScreen | view/OwnerSitesScreen.kt | C | – | test render, empty, clicks |
-| isCampsiteOwner | view/Ownership.kt | A | OwnershipTests | table-driven |
-| ownedCampsites | view/Ownership.kt | A | OwnershipTests | ok |
-| reservationsForCampsite | view/Ownership.kt | A | OwnershipTests | ok |
+| isCampsiteOwner | view/Ownership.kt | A | OwnershipTests | **tested**: OwnershipTests |
+| ownedCampsites | view/Ownership.kt | A | OwnershipTests | **tested**: OwnershipTests |
+| reservationsForCampsite | view/Ownership.kt | A | OwnershipTests | **tested**: OwnershipTests |
 | LotteryInvitationsSection | view/ProfileScreen.kt | C | – | test empty, accept, decline |
 | ProfileHostingSection | view/ProfileScreen.kt | C | UITests | keep |
 | ProfileScreen | view/ProfileScreen.kt | C | UITests (admin gating, campsites) | keep |
 | deleteProfile | view/ProfileScreen.kt | B | – | defer: Firestore + Storage only |
 | loadProfile | view/ProfileScreen.kt | B | – | defer: single read |
-| lotterySubtitle | view/ProfileScreen.kt | A | – | unit test |
-| lotteryTitle | view/ProfileScreen.kt | A | – | unit test |
+| lotterySubtitle | view/ProfileScreen.kt | A | – | **tested**: LotteryTextTests |
+| lotteryTitle | view/ProfileScreen.kt | A | – | **tested**: LotteryTextTests |
 | removeProfileImage | view/ProfileScreen.kt | B | – | defer: Firestore + Storage only |
 | saveProfile | view/ProfileScreen.kt | B | – | defer: single write |
 | setNotificationsEnabled | view/ProfileScreen.kt | B | – | defer: single write |
 | uploadProfileImage | view/ProfileScreen.kt | B | – | defer: Storage + Firestore only |
-| validateEmail | view/ProfileScreen.kt | A\* | ModelAndValidationTests (blank) | instrumented test (uses `Patterns`) |
-| validateName | view/ProfileScreen.kt | A | ModelAndValidationTests | ok |
-| validatePhone | view/ProfileScreen.kt | A\* | – | instrumented test (uses `Patterns`) |
-| averageRating | view/RatingFormat.kt | A | RatingFormatTests | ok |
-| ratingLabel | view/RatingFormat.kt | A | RatingFormatTests | add negative/infinite |
-| ratingRowText | view/RatingFormat.kt | A | RatingFormatTests | ok |
+| validateEmail | view/ProfileScreen.kt | A\* | ModelAndValidationTests (blank) | **tested**: InstrumentedLogicTests + ModelAndValidationTests (blank) |
+| validateName | view/ProfileScreen.kt | A | ModelAndValidationTests | **tested**: ModelAndValidationTests |
+| validatePhone | view/ProfileScreen.kt | A\* | – | **tested**: InstrumentedLogicTests (+1 @Ignore, bug #5) |
+| averageRating | view/RatingFormat.kt | A | RatingFormatTests | **tested**: RatingFormatTests |
+| ratingLabel | view/RatingFormat.kt | A | RatingFormatTests | **tested**: RatingFormatTests |
+| ratingRowText | view/RatingFormat.kt | A | RatingFormatTests | **tested**: RatingFormatTests |
 | ifEnabled | view/ReservationNotifier.kt | B | – | defer: single read gating a callback |
 | send (ReservationNotifier) | view/ReservationNotifier.kt | B | – | defer: Android notification glue |
 | sendCancelled | view/ReservationNotifier.kt | B | – | defer: Android notification glue |
@@ -154,8 +154,8 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | ReservationScreen | view/ReservationScreen.kt | C | – | defer: loads reservations/lotteries from Firestore |
 | askToDecline | view/ReservationScreen.kt | D | – | local function inside a Composable |
 | cancelReservation | view/ReservationScreen.kt | B | – | defer: transaction-only |
-| claimNights | view/ReservationScreen.kt | A | CampsiteRulesTests | add DST/one-night |
-| formatClaimDates | view/ReservationScreen.kt | A | – | unit test |
+| claimNights | view/ReservationScreen.kt | A | CampsiteRulesTests | **tested**: BookingDatesTests (+1 @Ignore, bug #13) |
+| formatClaimDates | view/ReservationScreen.kt | A | – | **tested**: BookingDatesTests |
 | loadReservations | view/ReservationScreen.kt | B | – | defer: single query |
 | CampsiteRow | view/SearchScreen.kt | C | – | test render + click |
 | SearchScreen | view/SearchScreen.kt | C | UITests | keep |
@@ -184,12 +184,12 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 
 | type | file | bucket | existing tests | plan |
 |---|---|---|---|---|
-| Campsite | model/Campsite.kt | A | ModelAndValidationTests, CampsiteRulesTests | keep `rules` empty default; drop assignment-only tests |
+| Campsite | model/Campsite.kt | A | ModelAndValidationTests, CampsiteRulesTests | **tested**: ModelAndValidationTests, CampsiteRulesTests |
 | Lottery | model/Lottery.kt | D | ModelAndValidationTests | defaults carry no business meaning; drop assignment test |
-| LotteryInvite | model/LotteryInvite.kt | A | – | `status` defaults to "pending" |
+| LotteryInvite | model/LotteryInvite.kt | A | – | **tested**: ModelAndValidationTests |
 | Message | model/Message.kt | D | – | plain data holder |
-| Reservation | model/Reservation.kt | A | ModelAndValidationTests, CampsiteRulesTests | `status` defaults to "active"; rules not accepted |
-| UserProfile | model/UserProfile.kt | A | ModelAndValidationTests | `role` "entrant", notifications on |
+| Reservation | model/Reservation.kt | A | ModelAndValidationTests, CampsiteRulesTests | **tested**: ModelAndValidationTests, CampsiteRulesTests |
+| UserProfile | model/UserProfile.kt | A | ModelAndValidationTests | **tested**: ModelAndValidationTests |
 | AdminImage, AdminProfile | model/Admin*.kt | D | – | plain data holders |
 | LotteryEditInput / LotteryEditResult | view/EditLotteryScreen.kt | D | – | inputs/outputs of `validateLotteryEdit` |
 | PendingClaim | view/ReservationScreen.kt | D | – | input of `claimNights` |
@@ -204,34 +204,34 @@ with the same checks in the same order and the same error messages and exception
 
 | function | file | extracted from | bucket | plan |
 |---|---|---|---|---|
-| lotteryDrawProblem | view/LotteryDraw.kt | drawLottery | A | unit test |
-| pickLotteryWinners | view/LotteryDraw.kt | drawLottery (takes a `Random`) | A | unit test (seeded) |
-| isDueForDraw | view/LotteryDraw.kt | drawDueLotteries | A | unit test |
-| claimRequestProblem | view/LotteryDraw.kt | claimLotterySpot (takes `nowMillis`) | A | unit test |
-| lotteryClaimProblem | view/LotteryDraw.kt | claimLotterySpot transaction checks | A | decision table |
-| isClaimableBy | view/LotteryDraw.kt | loadClaimableLotteries | A | unit test |
-| lotteryDeclineProblem | view/LotteryDraw.kt | declineLotterySpot | A | unit test |
-| needsWinNotice | view/LotteryDraw.kt | listenForLotteryWins | A | unit test |
-| needsLossNotice | view/LotteryDraw.kt | listenForLotteryLosses | A | unit test |
-| toBookingMillis | view/LotteryDraw.kt | was `private`, now `internal` | A | unit test |
-| hasAvailableDates(`nowMillis`) | view/LotteryDraw.kt | added a defaulted `nowMillis` parameter | A | unit test |
-| campsiteAverageRating | view/CampsiteDetailsScreen.kt | updateScore | A | unit test + regression |
-| reviewsFromOthers | view/CampsiteDetailsScreen.kt | displayReviews | A | unit test |
-| qrCodeModules | view/CampsiteDetailsScreen.kt | generateQrCode | A\* | instrumented test (uses `Log`) |
-| campsiteMatchesQuery | view/SearchScreen.kt | searchCampsite | A | unit test |
-| matchesCampsiteFilters | view/SearchScreen.kt | filter_search | A | unit test |
-| bookingWindowCovers | view/SearchScreen.kt | filter_search | A | unit test |
-| isOwnerBooking | view/OwnerScreenBooking.kt | loadOwnerReservations | A | unit test |
-| asReservationTimestamp | controller/ReservationRepository.kt | was `private`; the identical private copy in OwnerScreenBooking.kt was removed and that file now imports this one | A | unit test |
-| ratingAfterRemoval | controller/ReservationRepository.kt | recalculateRating | A | unit test + regression |
-| waitlistIsFull | controller/LotteryRepository.kt | joinWaitlist | A | unit test |
-| isValidInvite | controller/LotteryRepository.kt | sendInvite | A | unit test |
-| mergeLotteryCampsiteIds | controller/LotteryRepository.kt | updateMyCampsites | A | unit test |
-| sortMessagesOldestFirst | controller/MessageRepository.kt | listenToConversation | A | unit test |
-| lotteryCampsiteFieldsWithout | controller/CampsiteRepository.kt | deleteCampsiteAndRelatedData | A | unit test |
-| entrantListFields | view/AdminProfilesScreen.kt | removeEntrantProfile | A | unit test |
-| reservationsWithoutEntrant | view/AdminProfilesScreen.kt | removeEntrantProfile | A | unit test |
-| lotteryResultText | view/LotteryNotifier.kt | LotteryNotifier.send | A | unit test |
+| lotteryDrawProblem | view/LotteryDraw.kt | drawLottery | A | **tested**: LotteryClaimTests |
+| pickLotteryWinners | view/LotteryDraw.kt | drawLottery (takes a `Random`) | A | **tested**: LotteryClaimTests |
+| isDueForDraw | view/LotteryDraw.kt | drawDueLotteries | A | **tested**: LotteryClaimTests |
+| claimRequestProblem | view/LotteryDraw.kt | claimLotterySpot (takes `nowMillis`) | A | **tested**: LotteryClaimTests |
+| lotteryClaimProblem | view/LotteryDraw.kt | claimLotterySpot transaction checks | A | **tested**: LotteryClaimTests |
+| isClaimableBy | view/LotteryDraw.kt | loadClaimableLotteries | A | **tested**: LotteryClaimTests |
+| lotteryDeclineProblem | view/LotteryDraw.kt | declineLotterySpot | A | **tested**: LotteryClaimTests |
+| needsWinNotice | view/LotteryDraw.kt | listenForLotteryWins | A | **tested**: LotteryClaimTests |
+| needsLossNotice | view/LotteryDraw.kt | listenForLotteryLosses | A | **tested**: LotteryClaimTests |
+| toBookingMillis | view/LotteryDraw.kt | was `private`, now `internal` | A | **tested**: BookingDatesTests |
+| hasAvailableDates(`nowMillis`) | view/LotteryDraw.kt | added a defaulted `nowMillis` parameter | A | **tested**: BookingDatesTests |
+| campsiteAverageRating | view/CampsiteDetailsScreen.kt | updateScore | A | **tested**: ReviewTests (incl. regression for PR #157) |
+| reviewsFromOthers | view/CampsiteDetailsScreen.kt | displayReviews | A | **tested**: ReviewTests |
+| qrCodeModules | view/CampsiteDetailsScreen.kt | generateQrCode | A\* | **tested**: InstrumentedLogicTests (+1 @Ignore, bug #6) |
+| campsiteMatchesQuery | view/SearchScreen.kt | searchCampsite | A | **tested**: SearchFilterTests |
+| matchesCampsiteFilters | view/SearchScreen.kt | filter_search | A | **tested**: SearchFilterTests |
+| bookingWindowCovers | view/SearchScreen.kt | filter_search | A | **tested**: SearchFilterTests |
+| isOwnerBooking | view/OwnerScreenBooking.kt | loadOwnerReservations | A | **tested**: RepositoryLogicTests |
+| asReservationTimestamp | controller/ReservationRepository.kt | was `private`; the identical private copy in OwnerScreenBooking.kt was removed and that file now imports this one | A | **tested**: RepositoryLogicTests (+1 @Ignore, bug #7) |
+| ratingAfterRemoval | controller/ReservationRepository.kt | recalculateRating | A | **tested**: RepositoryLogicTests (incl. regression for PR #157) |
+| waitlistIsFull | controller/LotteryRepository.kt | joinWaitlist | A | **tested**: RepositoryLogicTests |
+| isValidInvite | controller/LotteryRepository.kt | sendInvite | A | **tested**: RepositoryLogicTests |
+| mergeLotteryCampsiteIds | controller/LotteryRepository.kt | updateMyCampsites | A | **tested**: RepositoryLogicTests |
+| sortMessagesOldestFirst | controller/MessageRepository.kt | listenToConversation | A | **tested**: RepositoryLogicTests |
+| lotteryCampsiteFieldsWithout | controller/CampsiteRepository.kt | deleteCampsiteAndRelatedData | A | **tested**: RepositoryLogicTests |
+| entrantListFields | view/AdminProfilesScreen.kt | removeEntrantProfile | A | **tested**: RepositoryLogicTests |
+| reservationsWithoutEntrant | view/AdminProfilesScreen.kt | removeEntrantProfile | A | **tested**: RepositoryLogicTests |
+| lotteryResultText | view/LotteryNotifier.kt | LotteryNotifier.send | A | **tested**: LotteryTextTests |
 
 ## Suspected bugs
 
@@ -251,4 +251,5 @@ Found while checking KDoc against the code. None of these were fixed; tests that
 | 9 | view/AdminDashboardScreen.kt:75 | a "Test Existing Chat" entry with a hard-coded reservation id ships in the admin dashboard |
 | 10 | view/CampsiteImages.kt:373–378 (`RemovableThumbnail`) | the "✕" remove-photo button has no content description (TalkBack reads "✕") and a 26dp touch target, below the 48dp minimum |
 | 11 | view/LotteryDetailsScreen.kt:466 (`sendWaitlistNotification`) | counts a log as sent before the write succeeds, and `onError` is never called |
+| 13 | view/ReservationScreen.kt:829 (`claimNights`) | `(end - start) / DAY` is integer `Long` division, so the `Math.round` that follows never rounds: a stay across the 23-hour spring-forward day (e.g. Mar 13 – Mar 15 in Edmonton) shows 1 night instead of 2. Exposed by `BookingDatesTests.claimNights_springForwardDayStillCountsAsANight` (`@Ignore`) |
 | 12 | view/OwnerScreens.kt:293 (`firstBookingDay`) | throws a `NullPointerException` if both `registrationEnd` and `today` are invalid (only reachable by a bad caller) |

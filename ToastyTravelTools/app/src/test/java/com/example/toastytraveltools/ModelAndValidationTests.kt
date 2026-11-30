@@ -1,113 +1,74 @@
 package com.example.toastytraveltools
 
 import com.example.toastytraveltools.model.Campsite
-import com.example.toastytraveltools.model.Lottery
+import com.example.toastytraveltools.model.LotteryInvite
 import com.example.toastytraveltools.model.Reservation
 import com.example.toastytraveltools.model.UserProfile
+import com.example.toastytraveltools.view.NO_REVIEWS_LABEL
+import com.example.toastytraveltools.view.ratingLabel
 import com.example.toastytraveltools.view.validateEmail
 import com.example.toastytraveltools.view.validateName
 import com.example.toastytraveltools.view.validatePhone
-import com.google.firebase.Timestamp
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Date
 
+/**
+ * Model defaults that the app relies on, and the profile validators' blank-input paths.
+ * The pattern checks in validateEmail/validatePhone use android.util.Patterns, so they are
+ * tested on a device in androidTest/InstrumentedLogicTests.
+ */
 class ModelAndValidationTests {
 
-    // --- Model Tests ---
+    // --- Model defaults with a meaning ---
 
     @Test
-    fun testCampsiteModel_defaultValues() {
+    fun newCampsite_hasNoReviewsNoPhotosAndNoOwner() {
         val campsite = Campsite()
-        assertEquals("", campsite.id)
-        assertEquals("", campsite.name)
-        assertEquals(0, campsite.occupancyLimit)
-        assertEquals(0.0, campsite.rating, 0.0)
-        assertTrue(campsite.tags.isEmpty())
+        // 0.0 is what "no reviews" is stored as
+        assertEquals(NO_REVIEWS_LABEL, ratingLabel(campsite.rating))
         assertTrue(campsite.imageUrls.isEmpty())
+        assertEquals("", campsite.ownerId)
     }
 
     @Test
-    fun testCampsiteModel_multipleImageUrls() {
-        val urls = listOf(
-            "https://firebasestorage.googleapis.com/v0/b/toastytraveltools.firebasestorage.app/o/campsite_images%2Fc1%2Fa.jpg",
-            "https://firebasestorage.googleapis.com/v0/b/toastytraveltools.firebasestorage.app/o/campsite_images%2Fc1%2Fb.jpg"
-        )
-        val campsite = Campsite(id = "c1", imageUrls = urls)
-        assertEquals(2, campsite.imageUrls.size)
-
-        // removing one photo keeps the others in order
-        val updated = campsite.copy(imageUrls = campsite.imageUrls - urls[0])
-        assertEquals(listOf(urls[1]), updated.imageUrls)
+    fun newReservation_isActive() {
+        assertEquals("active", Reservation().status)
     }
 
     @Test
-    fun testCampsiteModel_assignedValues() {
-        val campsite = Campsite(
-            id = "c1",
-            name = "Pine Creek",
-            occupancyLimit = 4,
-            tags = listOf("wifi", "water")
-        )
-        assertEquals("c1", campsite.id)
-        assertEquals("Pine Creek", campsite.name)
-        assertEquals(4, campsite.occupancyLimit)
-        assertEquals(2, campsite.tags.size)
-    }
-
-    @Test
-    fun testLotteryModel_defaultValues() {
-        val lottery = Lottery()
-        assertEquals("", lottery.id)
-        assertTrue(lottery.campsiteIds.isEmpty())
-        assertNull(lottery.registrationStart)
-        assertEquals(0, lottery.numberOfWinners)
-    }
-
-    @Test
-    fun testLotteryModel_dateAssignments() {
-        val now = Timestamp(Date())
-        val lottery = Lottery(
-            id = "L1",
-            registrationStart = now,
-            numberOfWinners = 5
-        )
-        assertEquals("L1", lottery.id)
-        assertEquals(now, lottery.registrationStart)
-        assertEquals(5, lottery.numberOfWinners)
-    }
-
-    @Test
-    fun testReservationModel_defaultValues() {
-        val reservation = Reservation()
-        assertEquals("", reservation.id)
-        assertEquals(Timestamp(0, 0), reservation.startDate)
-        assertEquals(0, reservation.guests)
-    }
-
-    @Test
-    fun testUserProfileModel_defaultValues() {
+    fun newProfile_isAnEntrantWithNotificationsOn() {
         val profile = UserProfile()
-        assertEquals("", profile.name)
-        assertEquals("", profile.email)
-        assertEquals("", profile.phone)
-    }
-
-    // --- Controller/View Validation Logic Tests ---
-
-    @Test
-    fun testValidateName_emptyReturnsError() {
-        assertNotNull(validateName(""))
-        assertNotNull(validateName("   "))
+        assertEquals("entrant", profile.role)
+        assertTrue(profile.notificationsEnabled)
     }
 
     @Test
-    fun testValidateName_validReturnsNull() {
-        assertNull(validateName("John Doe"))
+    fun newInvite_isPending() {
+        assertEquals("pending", LotteryInvite().status)
+    }
+
+    // --- Validation: blank input (no Android pattern needed) ---
+
+    @Test
+    fun validateName_blankIsAnError_anythingElseIsFine() {
+        val cases = listOf(
+            "" to "Name cannot be empty",
+            "   " to "Name cannot be empty",
+            "\t\n" to "Name cannot be empty",
+            "J" to null,
+            " John Doe " to null
+        )
+        for ((name, expected) in cases) assertEquals("case='$name'", expected, validateName(name))
     }
 
     @Test
-    fun testValidateEmail_emptyReturnsError() {
-        assertNotNull(validateEmail(""))
+    fun validateEmailAndPhone_blankIsAnError() {
+        assertEquals("Email cannot be empty", validateEmail(""))
+        assertEquals("Email cannot be empty", validateEmail("   "))
+        assertEquals("Phone number cannot be empty", validatePhone(""))
+        assertEquals("Phone number cannot be empty", validatePhone("  "))
+        assertNull(validateName("x"))
     }
 }
