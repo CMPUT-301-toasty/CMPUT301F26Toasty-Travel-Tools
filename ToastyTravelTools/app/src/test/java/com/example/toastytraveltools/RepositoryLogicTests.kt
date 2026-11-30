@@ -18,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Ignore
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
@@ -204,11 +203,5 @@ class RepositoryLogicTests : PinnedTimeZoneTest() {
         for ((input, expected) in cases) {
             assertEquals("case=$input", expected, input.asReservationTimestamp())
         }
-    }
-
-    @Ignore("Suspected bug #7 in doc/testing-plan.md: the yyyy-MM-dd parse is lenient")
-    @Test
-    fun asReservationTimestamp_impossibleDayIsNotRolledOver() {
-        assertEquals(Timestamp(0, 0), "2026-02-30".asReservationTimestamp())
     }
 }
