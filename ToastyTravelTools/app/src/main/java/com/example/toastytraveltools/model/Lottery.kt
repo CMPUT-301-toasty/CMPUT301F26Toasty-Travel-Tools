@@ -31,7 +31,14 @@ import com.google.firebase.firestore.DocumentId
  * @property numberOfWinners how many people are selected to win
  * @property waitlist user IDs who have joined the lottery
  * @property waitlistCapacity max number of entrants allowed to join the lottery waitlist
- * @property status current state of the lottery
+ * @property waitlistCapacity null means no cap
+ * @property status "" until drawn, then "drawn"
+ * @property winners entrant IDs picked in the draw (they are taken off [waitlist])
+ * @property notifiedLosers / notifiedWinners entrants already told the result, so it is sent once
+ * @property spotsRemaining winners who can still book; set to the winner count at the draw
+ * @property reservations bookings winners made through this lottery
+ * @property declinedWinners winners who turned their spot down
+ * @property cancelledWinners winners whose booking was cancelled; the win is used up
  *
  */
 data class Lottery(

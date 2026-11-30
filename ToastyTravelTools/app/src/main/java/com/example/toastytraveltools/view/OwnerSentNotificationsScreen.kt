@@ -35,6 +35,11 @@ import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+/**
+ * One notification an owner sent to their waitlist.
+ *
+ * @property lotteryName the lottery's name, or its campsite name for older logs
+ */
 data class SentNotificationLog(
     val id: String = "",
     val message: String = "",
@@ -43,6 +48,10 @@ data class SentNotificationLog(
     val timestamp: Timestamp? = null
 )
 
+/**
+ * The notifications [ownerId] has sent to waitlists, newest first, each with its recipient,
+ * lottery, message and time. Shows "no notifications sent" when there are none.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerSentNotificationsScreen(

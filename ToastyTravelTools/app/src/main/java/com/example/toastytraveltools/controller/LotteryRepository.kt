@@ -20,6 +20,32 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.Timestamp
 
 /**
+ * True if [lottery]'s waitlist is at its cap: the number of distinct entrants is at or above
+ * [Lottery.waitlistCapacity]. A lottery with no cap is never full.
+ */
+internal fun waitlistIsFull(lottery: Lottery): Boolean {
+    val cap = lottery.waitlistCapacity
+    return cap != null && lottery.waitlist.distinct().size >= cap
+}
+
+/**
+ * True if an invite from [fromOwnerId] to [toOwnerId] is allowed: neither id is blank and an
+ * owner can't invite themselves.
+ */
+internal fun isValidInvite(fromOwnerId: String, toOwnerId: String): Boolean =
+    fromOwnerId.isNotBlank() && toOwnerId.isNotBlank() && toOwnerId != fromOwnerId
+
+/**
+ * A lottery's campsite ids after a co-owner's change: [toRemove] taken out, then [toAdd]
+ * appended, keeping the existing order and dropping duplicates. Removing comes first, so an id
+ * in both lists ends up in the lottery (at the end).
+ *
+ * @return the new list; may be empty (the caller refuses that)
+ */
+internal fun mergeLotteryCampsiteIds(current: List<String>, toAdd: List<String>, toRemove: List<String>): List<String> =
+    (current - toRemove.toSet() + toAdd).distinct()
+
+/**
  * Manages lottery data stored in the "lotteries" collection
  */
 
@@ -110,7 +136,8 @@ class LotteryRepository {
     }
 
     /**
-     * Adds an entrant to a lottery's waitlist, unless the waitlist is at its cap.
+     * Adds an entrant to a lottery's waitlist, unless the waitlist is at its cap
+     * ([waitlistIsFull]). Someone already on the waitlist succeeds without a write, even if it is full.
      * Runs in a transaction so two people can't both take the last place.
      *
      * @param lotteryId Firestore document ID of the lottery
@@ -131,8 +158,7 @@ class LotteryRepository {
             val lottery = tx.get(lotteryRef).toObject(Lottery::class.java)
                 ?: throw FirebaseFirestoreException("Lottery not found", FirebaseFirestoreException.Code.NOT_FOUND)
             if (entrantId in lottery.waitlist) return@runTransaction true
-            val cap = lottery.waitlistCapacity
-            if (cap != null && lottery.waitlist.distinct().size >= cap) return@runTransaction false
+            if (waitlistIsFull(lottery)) return@runTransaction false
             tx.update(lotteryRef, "waitlist", FieldValue.arrayUnion(entrantId))
             true
         }
@@ -140,6 +166,13 @@ class LotteryRepository {
             .addOnFailureListener { onFailure(it) }
     }
 
+    /**
+     * Invites another owner to add their campsites to a lottery, unless the ids are invalid
+     * ([isValidInvite]) or that owner already has a pending invite to this lottery.
+     *
+     * @param onSuccess called once the invite is saved with status "pending"
+     * @param onFailure called with the reason it was refused, or a Firestore error
+     */
     fun sendInvite(
         lotteryId: String,
         fromOwnerId: String,
@@ -148,7 +181,7 @@ class LotteryRepository {
         onFailure: (Exception) -> Unit
     )
     {
-        if(fromOwnerId.isBlank() || toOwnerId.isBlank() || toOwnerId == fromOwnerId) {
+        if(!isValidInvite(fromOwnerId, toOwnerId)) {
             onFailure(IllegalArgumentException("Owner ID is empty or cannot send invite to yourself"))
             return
         }
@@ -181,6 +214,11 @@ class LotteryRepository {
             .addOnFailureListener{ onFailure(it) }
     }
 
+    /**
+     * Marks an invite "declined".
+     *
+     * @param onFailure called straight away for a blank [inviteId], or with a Firestore error
+     */
     fun declineInvite(
         inviteId: String,
         onSuccess: () -> Unit,
@@ -198,6 +236,13 @@ class LotteryRepository {
             .addOnFailureListener { onFailure(it) }
     }
 
+    /**
+     * Accepts an invite: marks it "accepted" and adds the invited owner to the lottery's
+     * coOwnerIds, in one transaction.
+     *
+     * @param onFailure called if the invite was already answered, the lottery is gone, or the
+     *   transaction fails
+     */
     fun acceptInvite(
         invite: LotteryInvite,
         onSuccess: () -> Unit,
@@ -226,6 +271,12 @@ class LotteryRepository {
             .addOnFailureListener { onFailure(it) }
     }
 
+    /**
+     * Listens to the pending invites sent to [ownerId].
+     *
+     * @param onResult called with the invites, newest first (no createdAt counts as oldest)
+     * @return the registration, remove it when the screen closes
+     */
     fun listenToMyInvites(
         ownerId: String,
         onResult: (List<LotteryInvite>) -> Unit,
@@ -273,7 +324,7 @@ class LotteryRepository {
             if (lottery.status == "drawn") {
                 throw IllegalStateException("This lottery has been drawn, so its campsites can't change")
             }
-            val updated = (lottery.campsiteIds - toRemove.toSet() + toAdd).distinct()
+            val updated = mergeLotteryCampsiteIds(lottery.campsiteIds, toAdd, toRemove)
             if (updated.isEmpty()) {
                 throw IllegalStateException("A lottery needs at least one campsite")
             }

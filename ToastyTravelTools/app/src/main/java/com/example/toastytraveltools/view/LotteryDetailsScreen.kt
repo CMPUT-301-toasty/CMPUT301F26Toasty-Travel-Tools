@@ -71,7 +71,13 @@ import androidx.compose.runtime.mutableStateListOf
 /** Where a lottery's registration period is relative to [now]. */
 enum class RegistrationState { NOT_STARTED, OPEN, CLOSED }
 
-/** Works out whether registration is open. A lottery with missing dates counts as closed. */
+/**
+ * Works out whether registration is open at [now].
+ *
+ * Both ends are inclusive: at exactly the start or end time registration is [RegistrationState.OPEN].
+ *
+ * @return [RegistrationState.CLOSED] if either registration date is missing
+ */
 fun registrationState(lottery: Lottery, now: Timestamp = Timestamp.now()): RegistrationState {
     val start = lottery.registrationStart
     val end = lottery.registrationEnd
@@ -83,7 +89,10 @@ fun registrationState(lottery: Lottery, now: Timestamp = Timestamp.now()): Regis
     }
 }
 
-/** Everyone who entered. Winners are taken off the waitlist when the lottery is drawn, so count both. */
+/**
+ * Everyone who entered. Winners are taken off the waitlist when the lottery is drawn, so this
+ * counts both lists, and someone on both lists counts once.
+ */
 fun lotteryEntrantCount(lottery: Lottery): Int =
     (lottery.waitlist + lottery.winners).distinct().size
 
@@ -91,11 +100,20 @@ fun lotteryEntrantCount(lottery: Lottery): Int =
 fun lotteryWinnerCount(lottery: Lottery): Int =
     if (lottery.status == "drawn") lottery.winners.size else lottery.numberOfWinners
 
-/** Places left on the waitlist, or null when the lottery has no waitlist cap. */
+/**
+ * Places left on the waitlist: the cap minus [lotteryEntrantCount], never below 0.
+ *
+ * @return null when the lottery has no waitlist cap
+ */
 fun waitlistPlacesLeft(lottery: Lottery): Int? =
     lottery.waitlistCapacity?.let { (it - lotteryEntrantCount(lottery)).coerceAtLeast(0) }
 
-/** The heading for a lottery: its campsite names, in the order the lottery lists them. */
+/**
+ * The heading for a lottery: its campsite names joined with ", ", in the order the lottery lists
+ * them. Campsites not found in [campsites] are skipped.
+ *
+ * @return the lottery's own name if no campsite is found, or "Lottery" if it has no name either
+ */
 fun lotteryHeading(lottery: Lottery, campsites: List<Campsite>): String {
     val names = lottery.campsiteIds.mapNotNull { id -> campsites.find { it.id == id }?.name }
     return names.joinToString(", ").ifBlank { lottery.lotteryName.ifBlank { "Lottery" } }
@@ -104,7 +122,11 @@ fun lotteryHeading(lottery: Lottery, campsites: List<Campsite>): String {
 private fun formatLotteryDate(timestamp: Timestamp?): String =
     timestamp?.let { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(it.toDate()) } ?: "Not set"
 
-/** One line saying whether registration is open, e.g. "Registration open · closes Dec 5, 2026". */
+/**
+ * One line saying whether registration is open at [now]:
+ * "Registration open · closes Dec 5, 2026", "Registration not open yet · opens Dec 1, 2026",
+ * or "Registration closed" (also used when a date is missing). Dates use the device locale.
+ */
 fun registrationSummary(lottery: Lottery, now: Timestamp = Timestamp.now()): String =
     when (registrationState(lottery, now)) {
         RegistrationState.OPEN -> "Registration open · closes ${formatLotteryDate(lottery.registrationEnd)}"
@@ -112,6 +134,14 @@ fun registrationSummary(lottery: Lottery, now: Timestamp = Timestamp.now()): Str
         RegistrationState.CLOSED -> "Registration closed"
     }
 
+/**
+ * Details page for one lottery: its campsites, registration and booking dates, and counts.
+ * The lottery's owner also sees the entrants list (with a "Send Notification" dialog),
+ * "Invite Owners" and "Edit lottery"; a co-owner sees "Manage my campsites" until the draw.
+ * Joining the waitlist happens from the campsite's Details page, not here.
+ *
+ * @param onEditLottery called with the lottery id when the owner presses "Edit lottery"
+ */
 @Composable
 fun LotteryDetailsScreen(
     lotteryId: String,
@@ -389,7 +419,14 @@ private fun SelectedCampsiteRow(campsite: Campsite, waitlistCapacity: Int?) {
 }
 
 /**
- * Sends a notification log to entrants in [targetEntrantIds], excluding those who opted out.
+ * Writes a "notification_logs" entry for each entrant in [targetEntrantIds] who hasn't turned
+ * notifications off (a missing setting counts as on).
+ *
+ * @param recipientNames entrant id -> display name; missing names are logged as "Entrant"
+ * @param onDone called once with how many logs were written, after every entrant was checked.
+ *   An entrant whose profile can't be read is skipped, not an error. Called with 0 straight away
+ *   for an empty list.
+ * @param onError currently never called
  */
 fun sendWaitlistNotification(
     ownerId: String,
@@ -846,7 +883,10 @@ private fun LotteryDateRow(label: String, value: String) {
     }
 }
 
-/** One lottery in the Lotteries list on a campsite's Details page. Clicking it opens its details. */
+/**
+ * One lottery in the Lotteries list on a campsite's Details page: its [registrationSummary] and
+ * booking window ("Not set" for a missing date). The whole card is clickable and calls [onClick].
+ */
 @Composable
 fun LotteryListItem(lottery: Lottery, onClick: () -> Unit) {
     Card(

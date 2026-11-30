@@ -11,6 +11,11 @@ import androidx.compose.runtime.Composable
 /**
  * Confirmation dialog for an action that cannot be undone (delete, cancel).
  * The confirm button uses the error colour, matching the Figma destructive confirmation.
+ *
+ * @param confirmLabel text of the confirm button; it calls [onConfirm]
+ * @param dismissLabel text of the dismiss button; it calls [onDismiss], as does tapping outside
+ * @param working while true the confirm button reads "Working...", both buttons are disabled,
+ *   and tapping outside does nothing
  */
 @Composable
 fun ConfirmDestructiveDialog(

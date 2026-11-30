@@ -40,6 +40,43 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Why [lottery] can't be drawn right now, or null if it can.
+ *
+ * @return "This lottery has already been drawn" if its status is "drawn",
+ *   "Number of winners must be at least 1" if [Lottery.numberOfWinners] is 0 or less, else null.
+ *   The already-drawn check wins when both apply.
+ */
+internal fun lotteryDrawProblem(lottery: Lottery): String? = when {
+    lottery.status == "drawn" -> "This lottery has already been drawn"
+    lottery.numberOfWinners <= 0 -> "Number of winners must be at least 1"
+    else -> null
+}
+
+/**
+ * Picks the winners of [lottery] at random.
+ *
+ * Entrants are the distinct ids on the waitlist, minus the lottery's owner (the owner can't win
+ * their own lottery). Up to [Lottery.numberOfWinners] of them win; if fewer entered, all of them win.
+ *
+ * @param random source of randomness; pass a seeded [java.util.Random] for repeatable results
+ * @return the winners' ids, no duplicates, never containing [Lottery.ownerId]
+ */
+internal fun pickLotteryWinners(lottery: Lottery, random: java.util.Random = SecureRandom()): List<String> =
+    lottery.waitlist.distinct()
+        .filter { it != lottery.ownerId }
+        .shuffled(random)
+        .take(lottery.numberOfWinners)
+
+/**
+ * Draws a lottery: picks the winners at random, takes them off the waitlist, sets the status
+ * to "drawn" and resets the notified lists. Runs in one transaction so a lottery is drawn at most once.
+ *
+ * @param lotteryId Firestore id of the lottery
+ * @param onSuccess called with the number of winners picked (can be 0 if nobody entered)
+ * @param onError called if the lottery is missing, already drawn, has no winners to pick,
+ *   or the transaction fails
+ */
 fun drawLottery(
     lotteryId: String,
     onSuccess: (Int) -> Unit,
@@ -54,16 +91,11 @@ fun drawLottery(
             ?.apply { id = lotteryRef.id }
             ?: error("Lottery not found")
 
-        check(lottery.status != "drawn") { "This lottery has already been drawn" }
-        check(lottery.numberOfWinners > 0) { "Number of winners must be at least 1" }
+        val problem = lotteryDrawProblem(lottery)
+        check(problem == null) { problem!! }
 
-        // the owner can't win their own lottery
-        val entrants = lottery.waitlist.distinct().filter { it != lottery.ownerId }
-
-        // pick the winners at random
-        val winners = entrants
-            .shuffled(SecureRandom())
-            .take(lottery.numberOfWinners)
+        // pick the winners at random, the owner can't win their own lottery
+        val winners = pickLotteryWinners(lottery)
 
         tx.update(
             lotteryRef,
@@ -83,8 +115,21 @@ fun drawLottery(
         .addOnFailureListener { onError(it) }
 }
 
-// draws every lottery whose registration period has ended and hasn't been drawn yet
-// call this when the app opens, drawLottery makes sure each lottery is only drawn once
+/**
+ * True if [lottery] still needs drawing: not drawn yet and has at least one winner to pick.
+ * The "registration has ended" part is done by the Firestore query in [drawDueLotteries].
+ */
+internal fun isDueForDraw(lottery: Lottery): Boolean =
+    lottery.status != "drawn" && lottery.numberOfWinners > 0
+
+/**
+ * Draws every lottery whose registration period has ended and that hasn't been drawn yet.
+ * Called when the app opens; [drawLottery] makes sure each lottery is only drawn once even if
+ * two devices do this at the same time.
+ *
+ * @param onDrawn called once per lottery drawn, with its id and number of winners
+ * @param onError called for the query failing or any single draw failing
+ */
 fun drawDueLotteries(
     onDrawn: (String, Int) -> Unit = { _, _ -> },
     onError: (Exception) -> Unit = {}
@@ -99,7 +144,7 @@ fun drawDueLotteries(
                 document.toObject(Lottery::class.java)
                     ?.apply { id = document.id }
             }
-                .filter { it.status != "drawn" && it.numberOfWinners > 0 }
+                .filter { isDueForDraw(it) }
                 .forEach { lottery ->
 
                     drawLottery(
@@ -112,6 +157,94 @@ fun drawDueLotteries(
         .addOnFailureListener { onError(it) }
 }
 
+/** One day in millis, used for the "start date in the past" grace period. */
+private const val ONE_DAY_MILLIS = 24L * 60 * 60 * 1000
+
+/**
+ * Checks the parts of a claim that don't need Firestore.
+ *
+ * @param startMillis first day picked, epoch millis
+ * @param endMillis last day picked, epoch millis
+ * @param guests number of guests, must be at least 1
+ * @param nowMillis the current time, epoch millis. A start up to 24 hours before now is
+ *   still allowed, so "today" can be picked even though its start-of-day is in the past.
+ * @return the error message, or null if the request is fine. Checked in order: end before start,
+ *   start in the past, fewer than 1 guest.
+ */
+internal fun claimRequestProblem(startMillis: Long, endMillis: Long, guests: Int, nowMillis: Long): String? = when {
+    endMillis < startMillis -> "End date must be on or after the start date"
+    startMillis < nowMillis - ONE_DAY_MILLIS -> "Start date cannot be in the past"
+    guests < 1 -> "There must be at least 1 guest"
+    else -> null
+}
+
+/**
+ * Checks whether [entrantId] may claim a spot in [lottery] at [campsite] for the given days.
+ *
+ * Checked in this order, returning the first message that applies:
+ * not a winner; already claimed; declined earlier; cancelled earlier; start before the booking
+ * window opens; end after it closes; more guests than the campsite allows; no spots left;
+ * rules accepted don't match the campsite's current rules; dates overlap another winner's booking.
+ *
+ * @param startMillis start of the first day picked, epoch millis (local time)
+ * @param endMillis end of the last day picked, epoch millis (local time)
+ * @param acceptedRules the rules the entrant agreed to; compared to the campsite's after
+ *   [cleanRules], so whitespace and blank rules don't matter. Ignored if the campsite has no rules.
+ * @param bookedByOthers other winners' bookings at this campsite as (startOfDay, endOfDay) pairs
+ * @return the error message, or null if the claim is allowed. A missing booking start or end
+ *   date means that side of the window is open. An occupancy limit of 0 or less means no limit.
+ */
+internal fun lotteryClaimProblem(
+    lottery: Lottery,
+    entrantId: String,
+    campsite: Campsite,
+    startMillis: Long,
+    endMillis: Long,
+    guests: Int,
+    acceptedRules: List<String>,
+    bookedByOthers: List<Pair<Long, Long>>
+): String? {
+    val bookingStart = lottery.bookingStartDate?.toDate()?.time?.let { startOfDay(it) }
+    val bookingEnd = lottery.bookingEndDate?.toDate()?.time?.let { endOfDay(it) }
+    val campsiteRules = cleanRules(campsite.rules)
+    return when {
+        entrantId !in lottery.winners -> "Only lottery winners can claim a spot"
+        // one reservation per winner
+        lottery.reservations.any { it.entrant_id == entrantId } -> "You have already claimed your spot"
+        // winners who declined can't change their mind later
+        entrantId in lottery.declinedWinners ->
+            "You declined this reservation, so you can no longer reserve for this lottery"
+        // a cancelled reservation still uses up the win
+        entrantId in lottery.cancelledWinners ->
+            "Your reservation for this lottery was cancelled, so you can no longer reserve for it"
+        // dates have to be inside the booking window (compared by day)
+        bookingStart != null && startMillis < bookingStart -> "Your start date is before the booking dates open"
+        bookingEnd != null && endMillis > bookingEnd -> "Your end date is after the booking dates close"
+        campsite.occupancyLimit > 0 && guests > campsite.occupancyLimit ->
+            "This campsite allows a maximum of ${campsite.occupancyLimit} guests"
+        lottery.spotsRemaining <= 0 -> "All spots have been claimed by other winners"
+        // if the owner changed the rules after the entrant opened the dialog they need to read them again
+        campsiteRules.isNotEmpty() && cleanRules(acceptedRules) != campsiteRules ->
+            "The campsite's rules have changed, please read and agree to them again"
+        // two winners can't book the same days at the same campsite
+        overlapsBookedDates(startMillis, endMillis, bookedByOthers) ->
+            "Some of those dates were just booked by another winner, please pick different dates"
+        else -> null
+    }
+}
+
+/**
+ * Lets a lottery winner book their spot: picks one of the lottery's campsites and a date range.
+ * Runs in a transaction that re-checks everything in [lotteryClaimProblem], then adds the
+ * reservation to the lottery, takes one spot away and writes the reservation to "reservations"
+ * with id "{lotteryId}_{entrantId}".
+ *
+ * @param startMillis start of the first day, epoch millis (local time)
+ * @param endMillis end of the last day, epoch millis (local time)
+ * @param acceptedRules the campsite rules the entrant agreed to in the dialog
+ * @param onSuccess called with the saved reservation
+ * @param onError called with the reason the claim was refused, or a Firestore error
+ */
 fun claimLotterySpot(
     lotteryId: String,
     entrantId: String,
@@ -123,16 +256,9 @@ fun claimLotterySpot(
     onSuccess: (Reservation) -> Unit,
     onError: (Exception) -> Unit
 ) {
-    if (endMillis < startMillis) {
-        onError(IllegalArgumentException("End date must be on or after the start date"))
-        return
-    }
-    if (startMillis < System.currentTimeMillis() - 24L * 60 * 60 * 1000) {
-        onError(IllegalArgumentException("Start date cannot be in the past"))
-        return
-    }
-    if (guests < 1) {
-        onError(IllegalArgumentException("There must be at least 1 guest"))
+    val requestProblem = claimRequestProblem(startMillis, endMillis, guests, System.currentTimeMillis())
+    if (requestProblem != null) {
+        onError(IllegalArgumentException(requestProblem))
         return
     }
 
@@ -164,56 +290,19 @@ fun claimLotterySpot(
                     .toObject(Reservation::class.java)
             }
 
-        check(entrantId in lottery.winners) { "Only lottery winners can claim a spot" }
-
-        // one reservation per winner
-        check(lottery.reservations.none { it.entrant_id == entrantId }) {
-            "You have already claimed your spot"
-        }
-
-        // winners who declined can't change their mind later
-        check(entrantId !in lottery.declinedWinners) {
-            "You declined this reservation, so you can no longer reserve for this lottery"
-        }
-
-        // a cancelled reservation still uses up the win
-        check(entrantId !in lottery.cancelledWinners) {
-            "Your reservation for this lottery was cancelled, so you can no longer reserve for it"
-        }
-
-        // dates have to be inside the booking window (compared by day)
-        val bookingStart = lottery.bookingStartDate?.toDate()?.time?.let { startOfDay(it) }
-        val bookingEnd = lottery.bookingEndDate?.toDate()?.time?.let { endOfDay(it) }
-        check(bookingStart == null || startMillis >= bookingStart) {
-            "Your start date is before the booking dates open"
-        }
-        check(bookingEnd == null || endMillis <= bookingEnd) {
-            "Your end date is after the booking dates close"
-        }
-
-        check(campsite.occupancyLimit <= 0 || guests <= campsite.occupancyLimit) {
-            "This campsite allows a maximum of ${campsite.occupancyLimit} guests"
-        }
-
-        check(lottery.spotsRemaining > 0) { "All spots have been claimed by other winners" }
-
-        // the entrant has to have agreed to the campsite's current rules, if the owner
-        // changed them after the entrant opened the dialog they need to read them again
-        val campsiteRules = cleanRules(campsite.rules)
-        check(campsiteRules.isEmpty() || cleanRules(acceptedRules) == campsiteRules) {
-            "The campsite's rules have changed, please read and agree to them again"
-        }
-        val rulesAcceptedAt = if (campsiteRules.isEmpty()) null else Timestamp.now()
-
         // two winners can't book the same days at the same campsite
         val bookedByOthers = otherReservations
             .filter { r -> r.campsiteName == campsite.name }
             .map { r ->
                 Pair(startOfDay(r.startDate.toDate().time), endOfDay(r.endDate.toDate().time))
             }
-        check(!overlapsBookedDates(startMillis, endMillis, bookedByOthers)) {
-            "Some of those dates were just booked by another winner, please pick different dates"
-        }
+        val problem = lotteryClaimProblem(
+            lottery, entrantId, campsite, startMillis, endMillis, guests, acceptedRules, bookedByOthers
+        )
+        check(problem == null) { problem!! }
+
+        val campsiteRules = cleanRules(campsite.rules)
+        val rulesAcceptedAt = if (campsiteRules.isEmpty()) null else Timestamp.now()
 
         val reservation = Reservation(
             id = "${lotteryId}_$entrantId",
@@ -270,6 +359,11 @@ private fun withCampsiteName(lottery: Lottery, onResult: (String) -> Unit) {
     )
 }
 
+/**
+ * Loads one campsite's name.
+ *
+ * @param onResult called with the name, or "" if the campsite doesn't exist or the read fails
+ */
 fun loadCampsiteName(
     campsiteId: String,
     onResult: (String) -> Unit
@@ -284,6 +378,23 @@ fun loadCampsiteName(
         .addOnFailureListener { onResult("") }
 }
 
+/**
+ * True if [entrantId] can still book a spot in [lottery]: spots are left, and they haven't
+ * already booked, declined, or had a booking cancelled. Doesn't check that they won;
+ * [loadClaimableLotteries] only asks for lotteries they won.
+ */
+internal fun isClaimableBy(lottery: Lottery, entrantId: String): Boolean =
+    lottery.spotsRemaining > 0 &&
+        lottery.reservations.none { it.entrant_id == entrantId } &&
+        entrantId !in lottery.declinedWinners &&
+        entrantId !in lottery.cancelledWinners
+
+/**
+ * Loads the lotteries [entrantId] has won and can still book (see [isClaimableBy]).
+ *
+ * @param onResult called with the lotteries, empty if there are none
+ * @param onError called if the query fails
+ */
 fun loadClaimableLotteries(
     entrantId: String,
     onResult: (List<Lottery>) -> Unit,
@@ -298,19 +409,34 @@ fun loadClaimableLotteries(
                 snapshot.documents.mapNotNull { document ->
                     document.toObject(Lottery::class.java)
                         ?.apply { id = document.id }
-                }.filter { lottery ->
-                    lottery.spotsRemaining > 0 &&
-                            lottery.reservations.none { it.entrant_id == entrantId } &&
-                            entrantId !in lottery.declinedWinners &&
-                            entrantId !in lottery.cancelledWinners
-                }
+                }.filter { lottery -> isClaimableBy(lottery, entrantId) }
             )
         }
         .addOnFailureListener { onError(it) }
 }
 
-// a winner turns down their reservation
-// they are added to declinedWinners so they can never reserve for this lottery again
+/**
+ * Why [entrantId] can't decline a spot in [lottery], or null if they can.
+ *
+ * @return in order: not a winner; already booked (they must cancel instead); already declined;
+ *   booking already cancelled. Null if none apply.
+ */
+internal fun lotteryDeclineProblem(lottery: Lottery, entrantId: String): String? = when {
+    entrantId !in lottery.winners -> "Only lottery winners can decline a reservation"
+    lottery.reservations.any { it.entrant_id == entrantId } ->
+        "You have already reserved your spot, cancel it from your reservations instead"
+    entrantId in lottery.declinedWinners -> "You have already declined this reservation"
+    entrantId in lottery.cancelledWinners -> "Your reservation for this lottery was already cancelled"
+    else -> null
+}
+
+/**
+ * A winner turns down their spot. They are added to declinedWinners, so they can never
+ * reserve for this lottery again, and spotsRemaining goes down by one (never below 0).
+ *
+ * @param onSuccess called once the decline is saved
+ * @param onError called with the reason from [lotteryDeclineProblem], or a Firestore error
+ */
 fun declineLotterySpot(
     lotteryId: String,
     entrantId: String,
@@ -324,12 +450,8 @@ fun declineLotterySpot(
         val lottery = tx.get(lotteryRef).toObject(Lottery::class.java)
             ?: error("Lottery not found")
 
-        check(entrantId in lottery.winners) { "Only lottery winners can decline a reservation" }
-        check(lottery.reservations.none { it.entrant_id == entrantId }) {
-            "You have already reserved your spot, cancel it from your reservations instead"
-        }
-        check(entrantId !in lottery.declinedWinners) { "You have already declined this reservation" }
-        check(entrantId !in lottery.cancelledWinners) { "Your reservation for this lottery was already cancelled" }
+        val problem = lotteryDeclineProblem(lottery, entrantId)
+        check(problem == null) { problem!! }
 
         tx.update(
             lotteryRef,
@@ -345,9 +467,13 @@ fun declineLotterySpot(
         .addOnFailureListener { onError(it) }
 }
 
-// turns a date saved in Firestore into millis
-// works with Timestamps and the older yyyy-MM-dd strings
-private fun Any?.toBookingMillis(): Long? {
+/**
+ * Turns a date saved in Firestore into epoch millis.
+ *
+ * @receiver a [Timestamp], a [Date], or an older "yyyy-MM-dd" string (parsed as local midnight)
+ * @return the millis, or null for null, any other type, or a string that isn't a date
+ */
+internal fun Any?.toBookingMillis(): Long? {
     return when (this) {
         is Timestamp -> this.toDate().time
         is Date -> this.time
@@ -362,7 +488,13 @@ private fun Any?.toBookingMillis(): Long? {
     }
 }
 
-// loads every campsite that is part of the lottery, so the winner can pick one
+/**
+ * Loads every campsite in [lottery], so the winner can pick one.
+ *
+ * @param onResult called with the campsites that still exist, in the lottery's order;
+ *   deleted campsites are skipped
+ * @param onError called if any read fails
+ */
 fun loadLotteryCampsites(
     lottery: Lottery,
     onResult: (List<Campsite>) -> Unit,
@@ -381,8 +513,17 @@ fun loadLotteryCampsites(
         .addOnFailureListener { onError(it) }
 }
 
-// loads the dates that are already reserved at each campsite
-// the map key is the campsite id, each pair is (start of the first day, end of the last day) in millis
+/**
+ * Loads the dates already reserved at each of [campsites].
+ *
+ * Reservations are matched to a campsite by name (see Issues at the top of this file).
+ * Reservations with a missing or unreadable start or end date are skipped.
+ *
+ * @param onResult called with campsite id -> booked ranges, each (start of the first day,
+ *   end of the last day) in epoch millis. Campsites with no bookings have no entry. Called with
+ *   an empty map straight away if no campsite has a name.
+ * @param onError called if the query fails
+ */
 fun loadBookedDates(
     campsites: List<Campsite>,
     onResult: (Map<String, List<Pair<Long, Long>>>) -> Unit,
@@ -417,16 +558,35 @@ fun loadBookedDates(
         .addOnFailureListener { onError(it) }
 }
 
-// true if any part of start..end lands on a booked date
+/**
+ * True if any part of [start]..[end] lands on a booked range. Ranges are inclusive at both ends,
+ * so touching a booked range's first or last millisecond counts as overlapping.
+ *
+ * @param start epoch millis
+ * @param end epoch millis, expected to be >= [start]
+ * @param booked (start, end) pairs in epoch millis
+ * @return false for an empty [booked] list
+ */
 fun overlapsBookedDates(start: Long, end: Long, booked: List<Pair<Long, Long>>): Boolean {
     return booked.any { (bookedStart, bookedEnd) ->
         start <= bookedEnd && end >= bookedStart
     }
 }
 
-// true if at least one day in the booking window is not in the past and not booked
-fun hasAvailableDates(lottery: Lottery, booked: List<Pair<Long, Long>>): Boolean {
-    val today = startOfDay(System.currentTimeMillis())
+/**
+ * True if at least one day in the lottery's booking window is today or later and not booked.
+ *
+ * @param booked booked (start, end) ranges in epoch millis, as from [loadBookedDates]
+ * @param nowMillis the current time, epoch millis
+ * @return true if the booking window has no end date (it never closes). A missing start date
+ *   means the window starts today. False if the window ended before today.
+ */
+fun hasAvailableDates(
+    lottery: Lottery,
+    booked: List<Pair<Long, Long>>,
+    nowMillis: Long = System.currentTimeMillis()
+): Boolean {
+    val today = startOfDay(nowMillis)
     val windowStart = lottery.bookingStartDate?.toDate()?.time?.let { startOfDay(it) } ?: today
     // no end date means the booking window never closes
     val windowEnd = lottery.bookingEndDate?.toDate()?.time?.let { endOfDay(it) } ?: return true
@@ -443,6 +603,7 @@ fun hasAvailableDates(lottery: Lottery, booked: List<Pair<Long, Long>>): Boolean
     return false
 }
 
+/** Midnight at the start of the local day containing [millis] (epoch millis, device time zone). */
 fun startOfDay(millis: Long): Long {
     val c = Calendar.getInstance()
     c.timeInMillis = millis
@@ -453,6 +614,7 @@ fun startOfDay(millis: Long): Long {
     return c.timeInMillis
 }
 
+/** The last millisecond (23:59:59.999) of the local day containing [millis] (epoch millis, device time zone). */
 fun endOfDay(millis: Long): Long {
     val c = Calendar.getInstance()
     c.timeInMillis = millis
@@ -463,7 +625,25 @@ fun endOfDay(millis: Long): Long {
     return c.timeInMillis
 }
 
-// listens for lotteries this entrant has won and sends one notification per win
+/** True if [entrantId] still needs a "you won" notification for [lottery]. */
+internal fun needsWinNotice(lottery: Lottery, entrantId: String): Boolean =
+    entrantId in lottery.winners && entrantId !in lottery.notifiedWinners
+
+/**
+ * True if [entrantId] still needs a "you did not win" notification for [lottery]: it has been
+ * drawn, they aren't its owner, and they haven't been told yet. Being on the waitlist after the
+ * draw (the query in [listenForLotteryLosses]) is what makes them a loser.
+ */
+internal fun needsLossNotice(lottery: Lottery, entrantId: String): Boolean =
+    lottery.status == "drawn" && lottery.ownerId != entrantId && entrantId !in lottery.notifiedLosers
+
+/**
+ * Listens for lotteries [entrantId] has won and sends one notification per win.
+ * The entrant is added to notifiedWinners in a transaction first, so a win is announced at most
+ * once even across devices. Nothing is sent if the entrant turned notifications off.
+ *
+ * @return the listener; remove it when the entrant's session ends
+ */
 fun listenForLotteryWins(
     context: Context,
     entrantId: String
@@ -484,7 +664,7 @@ fun listenForLotteryWins(
                     ?.apply { id = document.id }
                     ?: return@forEach
 
-                if (entrantId in lottery.notifiedWinners) return@forEach
+                if (!needsWinNotice(lottery, entrantId)) return@forEach
 
                 val lotteryRef = db.collection("lotteries").document(lottery.id)
 
@@ -527,7 +707,12 @@ fun listenForLotteryWins(
 }
 
 
-// listens for drawn lotteries this entrant didn't win and sends one "you did not win" notification
+/**
+ * Listens for drawn lotteries [entrantId] didn't win and sends one "you did not win" notification
+ * per lottery (see [needsLossNotice]). Nothing is sent if the entrant turned notifications off.
+ *
+ * @return the listener; remove it when the entrant's session ends
+ */
 fun listenForLotteryLosses(
     context: Context,
     entrantId: String
@@ -547,10 +732,8 @@ fun listenForLotteryLosses(
                     document.toObject(Lottery::class.java)
                         ?.apply { id = document.id }
                 }
-                ?.filter { it.status == "drawn" && it.ownerId != entrantId }
+                ?.filter { needsLossNotice(it, entrantId) }
                 ?.forEach { lottery ->
-
-                    if (entrantId in lottery.notifiedLosers) return@forEach
 
                     val lotteryRef = db.collection("lotteries").document(lottery.id)
 

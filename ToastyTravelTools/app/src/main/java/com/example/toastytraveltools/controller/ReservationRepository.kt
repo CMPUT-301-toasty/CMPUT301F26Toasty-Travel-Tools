@@ -24,16 +24,13 @@ import com.example.toastytraveltools.view.isMessageId
 
 
 /**
- * Converts a Firestore date value into a Timestamp
+ * Converts a Firestore date value into a Timestamp.
  *
- * Supports Timestamp, Date and YYYY-MM-DD string values
- * Anything that is not the above options becomes Timestamp(0, 0)
- *
- * @return the value as a Timestamp
+ * @receiver a [Timestamp] (returned as is), a [Date], or a "yyyy-MM-dd" string (local midnight)
+ * @return the value as a Timestamp, or Timestamp(0, 0) for null, any other type, or a string
+ *   that can't be parsed. Note the string parse is lenient, so "2026-02-30" rolls over to March 2.
  */
-// Convert Firestore date values into Timestamp.
-// Supports existing Timestamp, Date and yyyy-MM-dd String values.
-private fun Any?.asReservationTimestamp(): Timestamp {
+internal fun Any?.asReservationTimestamp(): Timestamp {
     return when (this) {
         is Timestamp -> this
 
@@ -58,6 +55,25 @@ private fun Any?.asReservationTimestamp(): Timestamp {
     }
 }
 
+
+/**
+ * A campsite's average rating after one reservation's score is removed.
+ *
+ * Uses the reservations at [campsiteName] other than [removedReservationId] (skipped in case the
+ * live list hasn't caught up yet) that have a score.
+ *
+ * @return their average, or 0.0 if none are left (never NaN)
+ */
+internal fun ratingAfterRemoval(
+    reservations: List<Reservation>,
+    campsiteName: String,
+    removedReservationId: String
+): Double {
+    val scores = reservations
+        .filter { it.campsiteName == campsiteName && it.id != removedReservationId }
+        .mapNotNull { it.reviewScore }
+    return if (scores.isEmpty()) 0.0 else scores.average()
+}
 
 /**
  * Manages reservation data stored in the Firestore "reservations" collection
@@ -143,8 +159,11 @@ class ReservationRepository {
     }
 
     /**
-     * Removes the rating (score) from a review and recalculates the
-     * campsite's average rating. The written review is kept.
+     * Removes the rating (score) from a review and recalculates the campsite's average rating
+     * from the other reservations ([ratingAfterRemoval]). The written review is kept.
+     *
+     * @param onDone called once the score is deleted (the rating update runs after, unawaited)
+     * @param onError called if deleting the score fails
      */
     fun removeRating(
         reservation: Reservation,
@@ -161,8 +180,11 @@ class ReservationRepository {
     }
 
     /**
-     * Removes the written review: deletes its "messages" document (if it has one)
-     * and clears the reservation's link to it. The rating is kept.
+     * Removes the written review: deletes its "messages" document (if [isMessageId] says it has
+     * one) and clears the reservation's reviewMessage. The rating is kept.
+     *
+     * @param onDone called once reviewMessage is cleared
+     * @param onError called if clearing reviewMessage fails
      */
     fun removeReview(
         reservation: Reservation,
@@ -182,15 +204,10 @@ class ReservationRepository {
 
     /**
      * Recalculates a campsite's average rating from the remaining scores
-     * and saves it to the campsite document.
+     * and saves it to every campsite document with that name.
      */
     private fun recalculateRating(campsiteName: String, removedReservationId: String) {
-        // Skip the removed one in case the live list hasn't updated yet
-        val scores = _reservations
-            .filter { it.campsiteName == campsiteName && it.id != removedReservationId }
-            .mapNotNull { it.reviewScore }
-
-        val average = if (scores.isEmpty()) 0.0 else scores.average()
+        val average = ratingAfterRemoval(_reservations, campsiteName, removedReservationId)
 
         db.collection("campsites")
             .whereEqualTo("name", campsiteName)

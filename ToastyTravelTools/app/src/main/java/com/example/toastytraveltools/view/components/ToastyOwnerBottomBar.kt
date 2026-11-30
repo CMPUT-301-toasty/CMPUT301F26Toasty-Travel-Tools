@@ -7,6 +7,7 @@ enum class OwnerTab { Sites, Lotteries, Bookings }
 
 /**
  * The bottom navigation bar shared across Owner/Manager mode screens: Sites, Lotteries, Bookings.
+ * Exactly one tab, [selected], is marked selected. Tapping a tab calls its callback.
  */
 @Composable
 fun ToastyOwnerBottomBar(

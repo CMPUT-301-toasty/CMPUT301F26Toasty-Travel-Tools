@@ -53,6 +53,11 @@ private data class StoredChatMessage(
     val timestamp: Timestamp?
 )
 
+/**
+ * Admin log of every chat message, newest first, with its reservation id, sender and recipient
+ * names and text. Shows "Loading message logs..." and then "No reservation messages found" when
+ * there are none.
+ */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AdminMessageLogsScreen(onBack: () -> Unit) {

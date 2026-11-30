@@ -36,6 +36,10 @@ import java.util.Locale
 private fun formatCancelDate(timestamp: Timestamp): String =
     SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(timestamp.toDate())
 
+/**
+ * "Reservation Cancelled" page: confirmation number, campsite, location, dates and guests.
+ * "Download CSV" saves [cancellationToCsv]; "Home" calls [onHome].
+ */
 @Composable
 fun CancellationScreen(reservation: Reservation, onHome: () -> Unit = {}) {
     val context = LocalContext.current
@@ -72,7 +76,12 @@ fun CancellationScreen(reservation: Reservation, onHome: () -> Unit = {}) {
     }
 }
 
-// same layout as reservationToCsv, plus the status and the day it was cancelled
+/**
+ * The cancelled reservation as a two-line CSV with header
+ * "id,campsite,location,entrant,start,end,guests,status,cancelled on". Dates are "yyyy-MM-dd"
+ * in the device time zone, status is always "cancelled", and "cancelled on" is today.
+ * Every value is quoted and inner quotes are doubled.
+ */
 fun cancellationToCsv(r: Reservation) = buildString {
     val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     appendLine("id,campsite,location,entrant,start,end,guests,status,cancelled on")

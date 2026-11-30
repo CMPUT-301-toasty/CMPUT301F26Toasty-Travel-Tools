@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import android.util.Log
 import androidx.compose.foundation.Image
@@ -80,7 +81,14 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
-// helper to safely parse campsites that might have been saved with either capitalized or lowercase keys
+/**
+ * Reads a campsite document that might use capitalized ("Name") or lowercase ("name") keys.
+ * Capitalized keys win when both exist.
+ *
+ * Photos come from "imageUrls", or the legacy single "ImagesUrl"/"imagesUrl" string when that
+ * list is empty; only http(s) URLs are kept. Rating may be stored as a number or a numeric
+ * string. Any missing field gets the [Campsite] default.
+ */
 fun DocumentSnapshot.toCampsiteSafely(): Campsite {
     val name = getString("Name") ?: getString("name") ?: ""
     Log.d("CAMPSITE_DEBUG", "Raw lowercase name: ${get("name")}")
@@ -123,7 +131,22 @@ fun DocumentSnapshot.toCampsiteSafely(): Campsite {
     )
 }
 
-// searches for campsites by name
+/**
+ * True if [query] appears, ignoring case, in the campsite's name, description, location or any
+ * tag. A blank [query] matches every campsite.
+ */
+internal fun campsiteMatchesQuery(campsite: Campsite, query: String): Boolean =
+    campsite.name.contains(query, ignoreCase = true) ||
+        campsite.description.contains(query, ignoreCase = true) ||
+        campsite.location.contains(query, ignoreCase = true) ||
+        campsite.tags.any { tag -> tag.contains(query, ignoreCase = true) }
+
+/**
+ * Searches every campsite for [query] (see [campsiteMatchesQuery]).
+ *
+ * @param onResult called with the matches, in Firestore order
+ * @param onError called if the read fails
+ */
 fun searchCampsite(
     query: String,
     onResult: (List<Campsite>) -> Unit,
@@ -134,18 +157,18 @@ fun searchCampsite(
         .get()
         .addOnSuccessListener { snapshot ->
             val matches = snapshot.documents.map { it.toCampsiteSafely() }
-                .filter { 
-                    it.name.contains(query, ignoreCase = true) ||
-                    it.description.contains(query, ignoreCase = true) ||
-                    it.location.contains(query, ignoreCase = true) ||
-                    it.tags.any { tag -> tag.contains(query, ignoreCase = true) }
-                }
+                .filter { campsiteMatchesQuery(it, query) }
             onResult(matches)
         }
         .addOnFailureListener { onError(it) }
 }
 
-// search for campsites created by the user
+/**
+ * Loads the campsites whose ownerId is [ownerId].
+ *
+ * @param onResult called with them, empty if there are none
+ * @param onError called if the query fails
+ */
 fun searchMyCampsites(
     ownerId: String,
     onResult: (List<Campsite>) -> Unit,
@@ -161,7 +184,53 @@ fun searchMyCampsites(
         .addOnFailureListener { onError(it) }
 }
 
-// search for when the user wants to search with filters
+/**
+ * The location, guests and tags part of the filter search for one campsite.
+ *
+ * @param campsiteLocation the campsite's location
+ * @param occupancyLimit the campsite's maximum guests
+ * @param campsiteTags the campsite's tags
+ * @param location text the location must contain, ignoring case ("" matches any location)
+ * @param numGuests the campsite must allow at least this many guests
+ * @param tags comma-separated tags; matches if any one of them appears, ignoring case, inside any
+ *   of the campsite's tags. Blank entries are ignored, and no tags at all matches every campsite.
+ */
+internal fun matchesCampsiteFilters(
+    campsiteLocation: String,
+    occupancyLimit: Long,
+    campsiteTags: List<String>,
+    location: String,
+    numGuests: Int,
+    tags: String
+): Boolean {
+    val locMatch = campsiteLocation.contains(location, ignoreCase = true)
+    val limitMatch = occupancyLimit >= numGuests
+    val searchTagsList = tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
+    val tagsMatch = searchTagsList.isEmpty() ||
+        searchTagsList.any { searchTag -> campsiteTags.any { it.contains(searchTag, ignoreCase = true) } }
+    return locMatch && limitMatch && tagsMatch
+}
+
+/**
+ * True if [day] ("yyyy-MM-dd") falls inside a lottery's booking window, both ends inclusive.
+ * Compared by day in the device time zone.
+ *
+ * @return false if either end of the window is missing
+ */
+internal fun bookingWindowCovers(bookStart: Date?, bookEnd: Date?, day: String): Boolean {
+    if (bookStart == null || bookEnd == null) return false
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    return fmt.format(bookStart) <= day && day <= fmt.format(bookEnd)
+}
+
+/**
+ * Filter search: campsites that match [matchesCampsiteFilters], are in a lottery whose booking
+ * window covers [date] ([bookingWindowCovers]), and aren't already reserved on [date].
+ *
+ * @param date "yyyy-MM-dd"
+ * @param onResult called with the matching campsites
+ * @param onError called if any of the three reads fails
+ */
 fun filter_search(
     location: String,
     date: String,
@@ -171,7 +240,6 @@ fun filter_search(
     onError: (Exception) -> Unit
 ) {
     val db = FirebaseFirestore.getInstance()
-    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
     db.collection("campsites")
         .get()
@@ -184,19 +252,7 @@ fun filter_search(
                     ?: (doc.get("tags") as? List<*>)?.mapNotNull { it as? String } 
                     ?: emptyList()
 
-                val locMatch = loc.contains(location, ignoreCase = true)
-                val limitMatch = limit >= numGuests
-                
-                val searchTagsList = tags.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                val tagsMatch = if (searchTagsList.isEmpty()) {
-                    true
-                } else {
-                    searchTagsList.any { searchTag -> 
-                        docTags.any { it.contains(searchTag, ignoreCase = true) } 
-                    }
-                }
-
-                locMatch && limitMatch && tagsMatch
+                matchesCampsiteFilters(loc, limit, docTags, location, numGuests, tags)
             }
             Log.d("FilterDebug", "location/guests matches: ${campsites.map { it.id }}")
 
@@ -206,10 +262,7 @@ fun filter_search(
                     // campsite IDs that have a lottery whose booking period includes the date
                     val lotteryCampsiteIds = lotterySnap.documents
                         .filter { doc ->
-                            val bookStart = doc.getDate("BookingStartDate")
-                            val bookEnd = doc.getDate("BookingEndDate")
-                            bookStart != null && bookEnd != null &&
-                                    fmt.format(bookStart) <= date && date <= fmt.format(bookEnd)
+                            bookingWindowCovers(doc.getDate("BookingStartDate"), doc.getDate("BookingEndDate"), date)
                         }
                         .flatMap { doc ->
                             when (val raw = doc.get("campsiteIds") ?: doc.get("campsite_id")) {
@@ -259,6 +312,10 @@ fun filter_search(
         }
 }
 
+/**
+ * Opens the Play Services QR scanner. A scanned code is passed to [onCampsiteClick] as a
+ * campsite id ("No Code Found" if the code had no text). Cancelling or failing does nothing.
+ */
 fun qrScanner(
     onCampsiteClick: (String) -> Unit,
     context: Context
@@ -286,6 +343,10 @@ fun qrScanner(
         }
 }
 
+/**
+ * One search result: thumbnail (with "+N" when there are more photos), name, location, tags
+ * (only if any), guest limit and [ratingRowText]. The whole card calls [onClick].
+ */
 @Composable
 fun CampsiteRow(
     campsite: Campsite,
@@ -362,6 +423,13 @@ fun CampsiteRow(
     }
 }
 
+/**
+ * Explore tab (the start screen): title, "List a campsite" (testTag "addCampsiteAction"),
+ * a search field with a QR scan button, optional filters, and the results as [CampsiteRow]s.
+ *
+ * @param onCampsiteClick called with a campsite id from a result or a scanned QR code
+ * @param onProfileClick called with this device's id from the bottom bar
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(

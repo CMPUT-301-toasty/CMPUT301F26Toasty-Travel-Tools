@@ -31,6 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.example.toastytraveltools.model.UserProfile
 import com.google.firebase.firestore.FirebaseFirestore
 
+/**
+ * "Create Profile" dialog shown the first time a device opens the app (no entrants/{deviceId}
+ * document). Name, email and phone are checked with [validateName], [validateEmail] and
+ * [validatePhone]; each error shows under its field. A valid form saves an "entrant" profile and
+ * closes the dialog. Shows nothing for a device that already has a profile.
+ */
 @Composable
 fun FirstRunProfileDialog(deviceId: String) {
     var showRegistration by remember { mutableStateOf(false) }

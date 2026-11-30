@@ -89,7 +89,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import java.util.Date
 
-// loads the reservations that belong to one entrant document, using the Reservation class
+/**
+ * Loads every reservation whose "entrant_id" is [entrantId].
+ *
+ * @param onResult called with the reservations; each gets its document id, and a missing
+ *   status (either "status" or legacy "Status") becomes "active"
+ * @param onError called if the query fails
+ */
 fun loadReservations(
     entrantId: String,
     onResult: (List<Reservation>) -> Unit,
@@ -110,9 +116,14 @@ fun loadReservations(
         .addOnFailureListener { onError(it) }
 }
 
-// updates the reservation status in Firestore (e.g. "canceled"),
-// and if it came from a lottery also removes it from that lottery's reservations list.
-// The winner is added to cancelledWinners so the win is used up
+/**
+ * Cancels a reservation: sets its status to [cancelledStatus]. If it came from a lottery it is
+ * also removed from that lottery's reservations and the entrant is added to cancelledWinners, so
+ * the win is used up. Runs in one transaction.
+ *
+ * @param onDone called after the transaction commits
+ * @param onError called if it fails (e.g. the reservation doesn't exist)
+ */
 fun cancelReservation(
     reservationId: String,
     cancelledStatus: String = "canceled",
@@ -150,6 +161,17 @@ fun cancelReservation(
         .addOnFailureListener { onError(it) }
 }
 
+/**
+ * Entrant "Reservations" tab: "Active" and "Past" reservations, each active one with
+ * "Message owner" and "Cancel Reservation" (asks to confirm). If the entrant won a lottery they
+ * can still book, a "Claim your spot..." button sits above the bottom bar (disabled while the
+ * booked dates load). Booking a won spot goes through
+ * [ChooseCampsiteDialog] → [ClaimSpotDialog] → [CampsiteRulesDialog] (only if the campsite has
+ * rules) → [ReservationRecapDialog].
+ *
+ * @param onClaimed called with the reservation once a lottery spot is booked
+ * @param onCancelled called with the reservation once it is cancelled
+ */
 @Composable
 fun ReservationScreen (
     onNavigateBack: () -> Unit = {},
@@ -684,8 +706,14 @@ fun ReservationScreen (
 
 }
 
-// lets a lottery winner pick one of the campsites in the lottery
-// campsites with no dates left are shown but can't be picked
+/**
+ * Lets a lottery winner pick one of the lottery's campsites. Each campsite shows its name,
+ * location and max guests, and either "Choose dates" (calls [onChoose]) or "No dates available"
+ * when [hasAvailableDates] is false for it. "Decline reservation" calls [onDecline] and "Cancel"
+ * calls [onDismiss].
+ *
+ * @param bookedDates campsite id -> booked (start, end) millis ranges
+ */
 @Composable
 fun ChooseCampsiteDialog(
     lottery: Lottery,
@@ -780,17 +808,23 @@ private fun pickerDateToLocal(utcMillis: Long, endOfDay: Boolean): Long {
 
 /**
  * What the entrant picked in the date step, carried through the rules and recap steps.
- * Millis are local time, start of the first day and end of the last day.
+ *
+ * @property startMillis start of the first day, epoch millis (local time)
+ * @property endMillis end of the last day, epoch millis (local time)
  */
 data class PendingClaim(val startMillis: Long, val endMillis: Long, val guests: Int)
 
-/** "Mar 3, 2027 to Mar 5, 2027" for the recap. */
+/** The picked days for the recap, e.g. "Mar 3, 2027 to Mar 5, 2027", in the device locale and time zone. */
 fun formatClaimDates(claim: PendingClaim): String {
     val fmt = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
     return "${fmt.format(Date(claim.startMillis))} to ${fmt.format(Date(claim.endMillis))}"
 }
 
-/** Number of nights between the picked days, 0 for a single day. */
+/**
+ * Number of nights between the picked days: calendar days from the first to the last, so a
+ * single day is 0 nights and Mar 3 – Mar 5 is 2. Rounded so a 23 or 25 hour daylight-saving
+ * day still counts as one. Never negative.
+ */
 fun claimNights(claim: PendingClaim): Int {
     val days = (startOfDay(claim.endMillis) - startOfDay(claim.startMillis)) / (24L * 60 * 60 * 1000)
     return maxOf(0, Math.round(days.toDouble()).toInt())
@@ -836,7 +870,11 @@ private fun ClaimStepDialog(
 }
 
 /**
- * Rules step: shows the campsite's rules with a checkbox, Accept only works once it's ticked.
+ * Rules step: shows the campsite's rules with an "I agree" checkbox ([RulesAgreement]).
+ * "Accept" (testTag "acceptRulesButton") is disabled until the box is ticked, unless the rules
+ * are all blank. "Back" calls [onBack].
+ *
+ * @param height dialog content height, so this step matches the calendar step's size
  */
 @Composable
 fun CampsiteRulesDialog(
@@ -880,7 +918,10 @@ fun CampsiteRulesDialog(
 }
 
 /**
- * Recap step: everything about the reservation, Confirm makes it.
+ * Recap step: campsite, location (if any), dates, nights (if more than 0), guests and
+ * "Campsite rules: Accepted" (if [rulesAccepted]), plus [error] in red if set.
+ * "Confirm" (testTag "confirmReservationButton") calls [onConfirm]; while [claiming] it reads
+ * "Confirming..." and both buttons are disabled.
  */
 @Composable
 fun ReservationRecapDialog(
@@ -946,6 +987,18 @@ private fun RecapRow(label: String, value: String) {
     }
 }
 
+/**
+ * Date step: a calendar where only days inside the booking window, today or later and not in
+ * [bookedDates] can be picked, plus a guests field (defaults to 1).
+ *
+ * "Next" (testTag "claimNextButton") shows "Pick your start and end dates" with no dates,
+ * "Enter the number of guests" for a guest count below 1 or not a number, and
+ * "Your dates include days that are already booked" if the range spans a booked day.
+ * Otherwise it calls [onNext] with the claim (local start of first day, end of last day) and
+ * the measured content height. A single picked day counts as both start and end.
+ *
+ * @param initial what was picked before, when coming back from a later step
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClaimSpotDialog(

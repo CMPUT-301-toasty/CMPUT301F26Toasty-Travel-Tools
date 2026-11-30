@@ -29,6 +29,37 @@ import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageReference
 import java.util.UUID
 /**
+ * A lottery's campsite lists with one campsite taken out, for deleting that campsite.
+ *
+ * Looks at the "campsite_id" (legacy) and "campsiteIds" fields that are present in [fields].
+ *
+ * @param lotteryId only used in error messages
+ * @param fields the lottery document's fields
+ * @return field name -> the remaining ids. Every list being empty means the lottery should be
+ *   deleted.
+ * @throws IllegalStateException if neither field is present, a field isn't a list, or an id
+ *   isn't a string
+ */
+internal fun lotteryCampsiteFieldsWithout(
+    lotteryId: String,
+    fields: Map<String, Any?>,
+    campsiteId: String
+): Map<String, List<String>> {
+    val present = listOf("campsite_id", "campsiteIds").filter { fields.containsKey(it) }
+    if (present.isEmpty()) {
+        throw IllegalStateException("Lottery $lotteryId has no campsite reference field.")
+    }
+    return present.associateWith { field ->
+        val values = fields[field] as? List<*>
+            ?: throw IllegalStateException("Invalid campsite list in lottery $lotteryId.")
+        values.map { value ->
+            value as? String
+                ?: throw IllegalStateException("Invalid campsite ID in lottery $lotteryId.")
+        }.filterNot { it == campsiteId }
+    }
+}
+
+/**
  * Repository responsible for managing campsite data in Firebase Firestore.
  *
  * Maintains a live list of campsites and provides operations to add,
@@ -112,16 +143,6 @@ class CampsiteRepository {
         private set
 
     /**
-     * Add a new campsite to Firebase
-     *
-     * new documentId is created and stored in the 'id' field
-     *
-     * @param campsite is the campsite we add
-     * @param onSuccess called when the campsite is saved
-     * @param onFailure called along with the exception if the save doesn't work
-     */
-
-    /**
      * Adds a new campsite to Firestore using an automatically generated document ID.
      *
      * Any [imageUris] are uploaded to campsite_images/{newId}/ first and their
@@ -167,8 +188,9 @@ class CampsiteRepository {
      * Find document through campsite.id, a new one is created
      * if there is no document with that id
      *
-     * [newImageUris] are uploaded and appended to campsite.imageUrls. After the
-     * document is saved, [removedImageUrls] are deleted from Storage.
+     * [newImageUris] are uploaded and appended to campsite.imageUrls, and [removedImageUrls]
+     * are taken out of it. After the document is saved, [removedImageUrls] are deleted from
+     * Storage; if the save fails the new uploads are deleted instead.
      *
      * @param campsite The updated campsite, imageUrls should hold the photos to keep
      * @param newImageUris local photos to upload and attach
@@ -225,7 +247,8 @@ class CampsiteRepository {
     }
 
     /**
-     * Delete the campsite document
+     * Delete the campsite document, then (best effort) its photos. Reservations and lotteries
+     * that refer to it are left alone; see [deleteCampsiteAndRelatedData].
      *
      * @param campsite the campsite we want to delete, use id to reference
      */
@@ -240,9 +263,12 @@ class CampsiteRepository {
      *
      * Delete reservation where campsiteName matches the campsite's name
      * Remove campsite ID from all the lotteries that contain that ID
+     * ([lotteryCampsiteFieldsWithout]); a lottery left with no campsites is deleted
+     * Leave a "campsiteDeletionNotice" on each affected entrant who has notifications on
      * Delete the campsite document itself, then its photos in Storage
      *
-     * All three steps must be completed
+     * All Firestore writes go in one batch, so they all happen or none do. More than 500
+     * writes is refused.
      * @param campsite the campsite we delete, id and name cannot be blank
      * @param onSuccess called after all deletions and updates are finished
      * @param onFailure called with exception if any of the steps fail
@@ -303,30 +329,11 @@ class CampsiteRepository {
                                                     >()
 
                                             lotteryDocuments.forEach { document ->
-                                                val fields = listOf(
-                                                    "campsite_id",
-                                                    "campsiteIds"
-                                                ).filter { document.contains(it) }
-
-                                                if (fields.isEmpty()) {
-                                                    throw IllegalStateException(
-                                                        "Lottery ${document.id} has no campsite reference field."
-                                                    )
-                                                }
-
-                                                val updatedFields = fields.associateWith { field ->
-                                                    val values = document.get(field) as? List<*>
-                                                        ?: throw IllegalStateException(
-                                                            "Invalid campsite list in lottery ${document.id}."
-                                                        )
-
-                                                    values.map { value ->
-                                                        value as? String
-                                                            ?: throw IllegalStateException(
-                                                                "Invalid campsite ID in lottery ${document.id}."
-                                                            )
-                                                    }.filterNot { it == campsite.id }
-                                                }
+                                                val updatedFields = lotteryCampsiteFieldsWithout(
+                                                    document.id,
+                                                    document.data ?: emptyMap(),
+                                                    campsite.id
+                                                )
 
                                                 val deleteLottery =
                                                     updatedFields.values.all { it.isEmpty() }

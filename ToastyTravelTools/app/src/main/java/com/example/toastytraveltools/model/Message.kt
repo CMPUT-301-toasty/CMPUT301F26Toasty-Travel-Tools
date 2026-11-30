@@ -5,17 +5,14 @@ import com.google.firebase.firestore.DocumentId
 
 
 /**
- * Represents a reservation made by an entrant for a campsite.
- *
- * Reservation information is stored in Firestore and is used
- * by reservation and lottery features.
+ * A message in the "messages" collection: a chat message about a reservation, or a review.
  *
  * @property id document ID generated from Firestore
  * @property reservationId actual reservation we are talking about
  * @property senderId device ID sender
  * @property receiverId device ID receiver
  * @property text the message content
- * @property timestamp when the server received it
+ * @property timestamp when the server received it; null while the message is still sending
  * @property messageType Type of message, whether it is a direct message or a review.
  * @property sendTime When the message was created.
  * @property messageOwner Who has permission to edit/delete the message.

@@ -199,8 +199,56 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 
 ## Extracted functions (new, for testability)
 
-Filled in during Loop 1/2.
+Each is a behaviour-preserving refactor: the original function now calls the extracted one,
+with the same checks in the same order and the same error messages and exception types.
+
+| function | file | extracted from | bucket | plan |
+|---|---|---|---|---|
+| lotteryDrawProblem | view/LotteryDraw.kt | drawLottery | A | unit test |
+| pickLotteryWinners | view/LotteryDraw.kt | drawLottery (takes a `Random`) | A | unit test (seeded) |
+| isDueForDraw | view/LotteryDraw.kt | drawDueLotteries | A | unit test |
+| claimRequestProblem | view/LotteryDraw.kt | claimLotterySpot (takes `nowMillis`) | A | unit test |
+| lotteryClaimProblem | view/LotteryDraw.kt | claimLotterySpot transaction checks | A | decision table |
+| isClaimableBy | view/LotteryDraw.kt | loadClaimableLotteries | A | unit test |
+| lotteryDeclineProblem | view/LotteryDraw.kt | declineLotterySpot | A | unit test |
+| needsWinNotice | view/LotteryDraw.kt | listenForLotteryWins | A | unit test |
+| needsLossNotice | view/LotteryDraw.kt | listenForLotteryLosses | A | unit test |
+| toBookingMillis | view/LotteryDraw.kt | was `private`, now `internal` | A | unit test |
+| hasAvailableDates(`nowMillis`) | view/LotteryDraw.kt | added a defaulted `nowMillis` parameter | A | unit test |
+| campsiteAverageRating | view/CampsiteDetailsScreen.kt | updateScore | A | unit test + regression |
+| reviewsFromOthers | view/CampsiteDetailsScreen.kt | displayReviews | A | unit test |
+| qrCodeModules | view/CampsiteDetailsScreen.kt | generateQrCode | A\* | instrumented test (uses `Log`) |
+| campsiteMatchesQuery | view/SearchScreen.kt | searchCampsite | A | unit test |
+| matchesCampsiteFilters | view/SearchScreen.kt | filter_search | A | unit test |
+| bookingWindowCovers | view/SearchScreen.kt | filter_search | A | unit test |
+| isOwnerBooking | view/OwnerScreenBooking.kt | loadOwnerReservations | A | unit test |
+| asReservationTimestamp | controller/ReservationRepository.kt | was `private`; the identical private copy in OwnerScreenBooking.kt was removed and that file now imports this one | A | unit test |
+| ratingAfterRemoval | controller/ReservationRepository.kt | recalculateRating | A | unit test + regression |
+| waitlistIsFull | controller/LotteryRepository.kt | joinWaitlist | A | unit test |
+| isValidInvite | controller/LotteryRepository.kt | sendInvite | A | unit test |
+| mergeLotteryCampsiteIds | controller/LotteryRepository.kt | updateMyCampsites | A | unit test |
+| sortMessagesOldestFirst | controller/MessageRepository.kt | listenToConversation | A | unit test |
+| lotteryCampsiteFieldsWithout | controller/CampsiteRepository.kt | deleteCampsiteAndRelatedData | A | unit test |
+| entrantListFields | view/AdminProfilesScreen.kt | removeEntrantProfile | A | unit test |
+| reservationsWithoutEntrant | view/AdminProfilesScreen.kt | removeEntrantProfile | A | unit test |
+| lotteryResultText | view/LotteryNotifier.kt | LotteryNotifier.send | A | unit test |
 
 ## Suspected bugs
 
-Filled in during Loop 1.
+Found while checking KDoc against the code. None of these were fixed; tests that expose them are
+`@Ignore`d with a pointer back here.
+
+| # | where | what |
+|---|---|---|
+| 1 | view/ConfirmationScreen.kt:96 (`reservationToCsv`) | start/end are written with `Timestamp.toString()` ("Timestamp(seconds=…, nanoseconds=0)"), not as dates; `cancellationToCsv` formats them as yyyy-MM-dd |
+| 2 | view/ReservationNotifier.kt:74 (`ReservationNotifier.send`) | same: the confirmation notification text shows raw `Timestamp.toString()` |
+| 3 | view/SearchScreen.kt:265 (`filter_search`) | reads `BookingStartDate`/`BookingEndDate` (capitalized) but the app saves `bookingStartDate`/`bookingEndDate`, so lotteries created in the app never match a date filter |
+| 4 | view/SearchScreen.kt:283 (`filter_search`) | reservation dates are read with `getString`, but the app saves them as Timestamps, so booked campsites are never filtered out |
+| 5 | view/ProfileScreen.kt:133 (`validatePhone`) | the 10–15 length check counts the untrimmed input including spaces/dashes, while the pattern check trims; e.g. a 9-digit number with surrounding spaces passes the length check |
+| 6 | view/CampsiteDetailsScreen.kt:1038 (`qrCodeModules`) | assumes a 20-character id: shorter ids throw `IndexOutOfBoundsException`, longer ids are silently cut |
+| 7 | controller/ReservationRepository.kt:42 (`asReservationTimestamp`) | the yyyy-MM-dd parse is lenient, so "2026-02-30" becomes March 2 instead of Timestamp(0, 0) |
+| 8 | view/OwnerScreenBooking.kt:88 (`loadOwnerReservations`) | also returns the owner's own reservations at other people's campsites on "Bookings for my campsites" |
+| 9 | view/AdminDashboardScreen.kt:75 | a "Test Existing Chat" entry with a hard-coded reservation id ships in the admin dashboard |
+| 10 | view/CampsiteImages.kt:373–378 (`RemovableThumbnail`) | the "✕" remove-photo button has no content description (TalkBack reads "✕") and a 26dp touch target, below the 48dp minimum |
+| 11 | view/LotteryDetailsScreen.kt:466 (`sendWaitlistNotification`) | counts a log as sent before the write succeeds, and `onError` is never called |
+| 12 | view/OwnerScreens.kt:293 (`firstBookingDay`) | throws a `NullPointerException` if both `registrationEnd` and `today` are invalid (only reachable by a bad caller) |
