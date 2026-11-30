@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import com.example.toastytraveltools.controller.CampsiteRepository
 import com.example.toastytraveltools.controller.LotteryRepository
@@ -764,8 +765,8 @@ fun CampsiteDetailsScreen(
         ){
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.6f)
-                    .fillMaxHeight(0.7f)
+                    .fillMaxWidth(0.8f)
+                    .fillMaxHeight(0.45f)
                     .clip(MaterialTheme.shapes.large)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.large)
@@ -1059,11 +1060,11 @@ fun generateQrCode(campsiteId: String): Bitmap{
 //
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //13 (325-349)
 //
-        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //14 (350-374)
+        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //14 (350-374)
 //
-        0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //15 (375-399)
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //15 (375-399)
 //
-        1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, //16 (400-424)
+        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, //16 (400-424)
 //
         0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, //17 (425-449)
 //
@@ -1080,7 +1081,7 @@ fun generateQrCode(campsiteId: String): Bitmap{
         1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, //23 (575-599)
 //                              1
         1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0  //24 (600-624)   the qr code will start here
-        //  0  1  2  3  4  5  6T 7 8(0)9  10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+    //  0  1  2  3  4  5  6T 7 8(0)9  10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
     )
     val bitLocations = mutableListOf( //pain
         624,623,599,598,574,573,549,548,524,523,499,498,474,473,449,448,424,423,399,398,374,373,349,348,324,323,299,298,274,273,249,248,247,246,272,271,
@@ -1115,7 +1116,7 @@ fun generateQrCode(campsiteId: String): Bitmap{
     }
     Log.d("QRCodeDebug", "qrByteMatrix: ${qrByteMatrix})")
 
-    val qrBitmap = mutableListOf<Int>() //Contains the colours in the qr bitmap
+    val qrBitmap = mutableListOf<Int>() //contains the colours in the qr bitmap
     for (i in qrByteMatrix){
         if (i == 1.toByte()){
             qrBitmap.add(Color.BLACK)
@@ -1141,8 +1142,10 @@ fun displayQrCode(campsiteId: String){
     Image(
         bitmap = qrDisplay.asImageBitmap(),
         contentDescription = "QR Code",
-        modifier = Modifier.size(200.dp),
-        filterQuality = FilterQuality.None // Keeps QR edges sharp
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(),
+        filterQuality = FilterQuality.None
     )
 
 }
