@@ -18,13 +18,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.toastytraveltools.view.components.ToastyNavRow
+import com.example.toastytraveltools.view.components.ToastyTextButton
 
 /**
  * Admin tools home: one [ToastyNavRow] per admin screen (Registered Campsites, User Profiles,
@@ -39,7 +39,7 @@ fun AdminDashboardScreen(navController: NavController) {
             TopAppBar(
                 title = { Text("Admin tools") },
                 navigationIcon = {
-                    TextButton(onClick = { navController.popBackStack() }) {
+                    ToastyTextButton(onClick = { navController.popBackStack() }) {
                         Text("Back")
                     }
                 }

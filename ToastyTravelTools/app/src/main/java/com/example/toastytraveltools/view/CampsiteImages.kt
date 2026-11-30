@@ -32,7 +32,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.theme.component
 
 /** Max number of photos the picker lets an owner choose in one go. */
 const val MAX_CAMPSITE_IMAGES_PER_PICK = 10
@@ -290,7 +291,7 @@ fun CampsiteImagePicker(
                 text = if (total == 0) "Photos (optional)" else "Photos ($total)",
                 style = MaterialTheme.typography.titleSmall
             )
-            OutlinedButton(
+            ToastyOutlinedButton(
                 shape = MaterialTheme.shapes.small,
                 onClick = {
                     launcher.launch(
@@ -338,7 +339,7 @@ private fun RemovableThumbnail(
     onRemove: () -> Unit,
     label: String? = null
 ) {
-    Box(modifier = Modifier.size(96.dp)) {
+    Box(modifier = Modifier.size(96.dp.component())) {
         AsyncImage(
             model = model,
             contentDescription = "Campsite photo",
@@ -370,7 +371,7 @@ private fun RemovableThumbnail(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(4.dp)
-                .size(26.dp)
+                .size(26.dp.component())
                 .clip(CircleShape)
                 .clickable(enabled = enabled) { onRemove() }
         ) {

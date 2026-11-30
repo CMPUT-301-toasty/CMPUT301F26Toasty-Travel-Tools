@@ -39,7 +39,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
@@ -70,7 +69,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -80,6 +78,8 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
 
 /**
  * Reads a campsite document that might use capitalized ("Name") or lowercase ("name") keys.
@@ -559,7 +559,7 @@ fun SearchScreen(
                             }
 
                     }
-                    Button(
+                    ToastyButton(
                         shape = MaterialTheme.shapes.small,
                         onClick = { runSearch(search.trim()) }
                     ) {
@@ -569,7 +569,7 @@ fun SearchScreen(
             }
 
             item {
-                OutlinedButton(
+                ToastyOutlinedButton(
                     shape = MaterialTheme.shapes.small,
                     onClick = { filter = !filter },
                     modifier = Modifier.fillMaxWidth()
@@ -627,7 +627,7 @@ fun SearchScreen(
                                 Text("Only show campsites I created")
                             }
 
-                            Button(
+                            ToastyButton(
                                 shape = MaterialTheme.shapes.small,
                                 onClick = {
                                     if (filter_my_campsites) {
@@ -636,7 +636,7 @@ fun SearchScreen(
                                             onResult = { results = it; hasSearched = true },
                                             onError = { results = listOf(); hasSearched = true }
                                         )
-                                        return@Button
+                                        return@ToastyButton
                                     }
                                     if (filter_location.isNotBlank() &&
                                         filter_date.isNotBlank() &&

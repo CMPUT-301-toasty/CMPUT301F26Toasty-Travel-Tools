@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -17,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -30,6 +28,9 @@ import com.example.toastytraveltools.view.components.ToastyOwnerBottomBar
 import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 /**
  * Owner mode "Lotteries" tab: one card per lottery (title from [lotteryTitle], campsites and
@@ -74,10 +75,10 @@ fun OwnerLotteriesScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onSentNotificationsClick) {
+                    ToastyTextButton(onClick = onSentNotificationsClick) {
                         Text("Sent Notifications")
                     }
-                    TextButton(onClick = onSwitchToEntrantMode) {
+                    ToastyTextButton(onClick = onSwitchToEntrantMode) {
                         Text("← Entrant Mode")
                     }
                 }
@@ -119,12 +120,14 @@ fun OwnerLotteriesScreen(
                         val regStart = lottery.registrationStart
                         val regEnd = lottery.registrationEnd
 
+                        // each state also gets its own symbol, so it doesn't rely on colour alone
                         val (badgeLabel, badgeColor) = when {
                             lottery.status == "drawn" -> "Draw complete" to MaterialTheme.colorScheme.secondaryContainer
                             regStart != null && now < regStart -> "Scheduled" to MaterialTheme.colorScheme.tertiaryContainer
                             regEnd != null && now > regEnd -> "Draw complete" to MaterialTheme.colorScheme.secondaryContainer
                             else -> "Registration open" to MaterialTheme.colorScheme.primaryContainer
                         }
+                        val badgeSymbol = lotteryBadgeSymbol(badgeLabel)
 
                         Card(
                             onClick = { onLotteryClick(lottery.id) },
@@ -140,11 +143,17 @@ fun OwnerLotteriesScreen(
                                     color = badgeColor,
                                     shape = MaterialTheme.shapes.extraSmall
                                 ) {
-                                    Text(
-                                        text = badgeLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = badgeSymbol,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.clearAndSetSemantics {}
+                                        )
+                                        Text(text = badgeLabel, style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
 
                                 Text(
@@ -210,7 +219,7 @@ fun OwnerLotteriesScreen(
                 }
             }
 
-            Button(
+            ToastyButton(
                 onClick = onCreateLotteryClick,
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth()
@@ -219,4 +228,11 @@ fun OwnerLotteriesScreen(
             }
         }
     }
+}
+
+/** Symbol shown before a lottery status badge's [label], so the state is clear without colour. */
+internal fun lotteryBadgeSymbol(label: String): String = when (label) {
+    "Registration open" -> "●"
+    "Scheduled" -> "◷"
+    else -> "✓"
 }

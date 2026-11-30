@@ -46,6 +46,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import java.util.Calendar
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
+import com.example.toastytraveltools.view.theme.component
+import androidx.compose.foundation.layout.size
+import com.example.toastytraveltools.view.theme.componentScaled
 
 
 /**
@@ -79,7 +85,7 @@ fun OwnerScreenAddCampsite(
             TopAppBar(
                 title = { Text("Add Campsite") },
                 navigationIcon = {
-                    TextButton(onClick = onNavigateBack) {
+                    ToastyTextButton(onClick = onNavigateBack) {
                         Text("Back")
                     }
                 }
@@ -149,17 +155,17 @@ fun OwnerScreenAddCampsite(
                 enabled = !isSaving
             )
 
-            Button(
+            ToastyButton(
                 shape = MaterialTheme.shapes.small,
                 onClick = {
                     if (name.isBlank() || location.isBlank() || description.isBlank() || occupancy.isBlank()) {
                         errorMessage = "Please fill in all required fields."
-                        return@Button
+                        return@ToastyButton
                     }
                     val occupancyInt = occupancy.toIntOrNull()
                     if (occupancyInt == null || occupancyInt <= 0) {
                         errorMessage = "Please enter a valid occupancy number."
-                        return@Button
+                        return@ToastyButton
                     }
 
                     errorMessage = ""
@@ -319,7 +325,7 @@ fun LotteryDateRangeField(
             Text(displayLotteryDay(day), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
         }
     }
-    OutlinedButton(
+    ToastyOutlinedButton(
         onClick = { picking = true },
         enabled = enabled,
         shape = MaterialTheme.shapes.small,
@@ -364,7 +370,7 @@ private fun LotteryDateRangeDialog(
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = {
+            ToastyTextButton(onClick = {
                 val pickedStart = selectedStart
                 // a single tapped day is a one-day window
                 val pickedEnd = selectedEnd ?: pickedStart
@@ -376,7 +382,7 @@ private fun LotteryDateRangeDialog(
             }) { Text("Done") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            ToastyTextButton(onClick = onDismiss) { Text("Cancel") }
         }
     ) {
         Column {
@@ -525,6 +531,7 @@ fun OwnerScreenCreateLottery(
                         Text("Limit waitlist size", style = MaterialTheme.typography.bodyLarge)
                     }
                     Switch(
+                        modifier = Modifier.componentScaled(),
                         checked = waitlistLimit,
                         onCheckedChange = { waitlistLimit = it }
                     )
@@ -541,18 +548,18 @@ fun OwnerScreenCreateLottery(
 
             }
 
-            Button(
+            ToastyButton(
                 shape = MaterialTheme.shapes.small,
                 onClick = {
                     if (registrationStart.isBlank() || registrationEnd.isBlank() || bookingStart.isBlank() || bookingEnd.isBlank() || numberOfWinners.isBlank()) {
                         errorMessage = "Please fill in all required fields."
-                        return@Button
+                        return@ToastyButton
                     }
                     // only the owner's own campsites can go in the lottery
                     val chosenIds = selectedCampsiteIds.filter { id -> myCampsites.any { it.id == id } }
                     if (chosenIds.isEmpty()) {
                         errorMessage = "Select at least one campsite."
-                        return@Button
+                        return@ToastyButton
                     }
                     
                     val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -563,34 +570,34 @@ fun OwnerScreenCreateLottery(
                     
                     if (regStart == null || regEnd == null || bookStart == null || bookEnd == null) {
                         errorMessage = "Dates must be in yyyy-MM-dd format."
-                        return@Button
+                        return@ToastyButton
                     }
                     
                     if (regEnd.before(regStart)) {
                         errorMessage = "Registration end cannot be before start."
-                        return@Button
+                        return@ToastyButton
                     }
                     
                     if (bookStart.before(regEnd) || bookStart.equals(regEnd)) {
                         errorMessage = "Booking period must begin after the registration period ends."
-                        return@Button
+                        return@ToastyButton
                     }
                     if (bookEnd.before(bookStart)) {
                         errorMessage = "Booking end cannot be before start."
-                        return@Button
+                        return@ToastyButton
                     }
                     
                     val winners = numberOfWinners.toIntOrNull()
                     if (winners == null || winners <= 0) {
                         errorMessage = "Please enter a valid number of winners."
-                        return@Button
+                        return@ToastyButton
                     }
 
                     val capacity: Int? = if (waitlistLimit) {
                         val cap = waitlistCapacity.trim().toIntOrNull()
                         if (cap == null || cap <= 0) {
                             errorMessage = "Please enter a valid waitlist capacity."
-                            return@Button
+                            return@ToastyButton
                         }
                         cap
                     } else null
@@ -688,7 +695,7 @@ fun OwnerScreenEditCampsite(
             TopAppBar(
                 title = { Text("Edit Campsite") },
                 navigationIcon = {
-                    TextButton(onClick = onNavigateBack) {
+                    ToastyTextButton(onClick = onNavigateBack) {
                         Text("Back")
                     }
                 }
@@ -793,17 +800,17 @@ fun OwnerScreenEditCampsite(
                     enabled = !isSaving
                 )
 
-                Button(
+                ToastyButton(
                     shape = MaterialTheme.shapes.small,
                     onClick = {
                         if (name.isBlank() || location.isBlank() || description.isBlank() || occupancy.isBlank()) {
                             errorMessage = "Please fill in all required fields."
-                            return@Button
+                            return@ToastyButton
                         }
                         val occupancyInt = occupancy.toIntOrNull()
                         if (occupancyInt == null || occupancyInt <= 0) {
                             errorMessage = "Please enter a valid occupancy number."
-                            return@Button
+                            return@ToastyButton
                         }
 
                         errorMessage = ""
@@ -902,7 +909,7 @@ private fun LotteryFormScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    TextButton(onClick = onNavigateBack) { Text("Back") }
+                    ToastyTextButton(onClick = onNavigateBack) { Text("Back") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = page)
             )
@@ -974,7 +981,7 @@ private fun MonthRangePicker(
         ) {
             IconButton(
                 onClick = { monthIndex-- },
-                modifier = Modifier.semantics { contentDescription = "Previous month" }
+                modifier = Modifier.size(40.dp.component()).semantics { contentDescription = "Previous month" }
             ) { Text("‹", style = MaterialTheme.typography.headlineMedium) }
             Text(
                 text = monthLabel,
@@ -985,7 +992,7 @@ private fun MonthRangePicker(
             )
             IconButton(
                 onClick = { monthIndex++ },
-                modifier = Modifier.semantics { contentDescription = "Next month" }
+                modifier = Modifier.size(40.dp.component()).semantics { contentDescription = "Next month" }
             ) { Text("›", style = MaterialTheme.typography.headlineMedium) }
         }
 

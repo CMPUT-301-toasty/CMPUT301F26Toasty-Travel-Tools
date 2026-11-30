@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.example.toastytraveltools.view.theme.component
 
 /**
  * Bottom tab bar styled after the Figma "Main navigation": paper surface,
@@ -51,7 +52,7 @@ fun ToastyBottomBar(content: @Composable RowScope.() -> Unit) {
 
 /**
  * One tab in a [ToastyBottomBar]: its [label] with an underline when [selected]. The tab has
- * the Tab role and selected/not-selected semantics, and is at least 48dp tall.
+ * the Tab role and selected/not-selected semantics, and is at least 48dp tall (scaled by the accessibility component size).
  */
 @Composable
 fun RowScope.ToastyNavItem(label: String, selected: Boolean, onClick: () -> Unit) {
@@ -59,7 +60,7 @@ fun RowScope.ToastyNavItem(label: String, selected: Boolean, onClick: () -> Unit
     Column(
         modifier = Modifier
             .weight(1f)
-            .heightIn(min = 48.dp)
+            .heightIn(min = 48.dp.component())
             .clip(MaterialTheme.shapes.small)
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .padding(vertical = 8.dp),
@@ -75,7 +76,7 @@ fun RowScope.ToastyNavItem(label: String, selected: Boolean, onClick: () -> Unit
         Spacer(Modifier.height(5.dp))
         Box(
             Modifier
-                .size(width = 16.dp, height = 2.dp)
+                .size(width = 16.dp.component(), height = 2.dp.component())
                 .background(if (selected) color else Color.Transparent)
         )
     }

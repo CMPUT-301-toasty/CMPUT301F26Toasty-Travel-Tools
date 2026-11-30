@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,7 +21,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.example.toastytraveltools.controller.MessageRepository
 import com.example.toastytraveltools.model.Message
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
 
 /**
  * Two-way chat between an entrant and a campsite owner about one reservation.
@@ -101,7 +101,7 @@ fun ChatScreen(
         topBar = {
             TopAppBar(
                 title = { Text(campsiteName.ifBlank{"Messages"}) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }
+                navigationIcon = { ToastyTextButton(onClick = onBack) { Text("Back") } }
             )
         }
     ) { innerPadding ->
@@ -170,7 +170,7 @@ fun ChatScreen(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
-                Button(
+                ToastyButton(
                     shape = MaterialTheme.shapes.small,
                     onClick = {
                         val to = receiverId

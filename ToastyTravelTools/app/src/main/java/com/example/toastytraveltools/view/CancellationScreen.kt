@@ -20,7 +20,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +31,7 @@ import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.toastytraveltools.view.components.ToastyButton
 
 private fun formatCancelDate(timestamp: Timestamp): String =
     SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(timestamp.toDate())
@@ -67,10 +67,10 @@ fun CancellationScreen(reservation: Reservation, onHome: () -> Unit = {}) {
         Text("Location: ${reservation.location}")
         Text("Dates: ${formatCancelDate(reservation.startDate)} to ${formatCancelDate(reservation.endDate)}")
         Text("Guests: ${reservation.guests}")
-        Button(shape = MaterialTheme.shapes.small, onClick = { saveCsv.launch("cancellation_${reservation.id}.csv") }) {
+        ToastyButton(shape = MaterialTheme.shapes.small, onClick = { saveCsv.launch("cancellation_${reservation.id}.csv") }) {
             Text("Download CSV")
         }
-        Button(shape = MaterialTheme.shapes.small, onClick = onHome) {
+        ToastyButton(shape = MaterialTheme.shapes.small, onClick = onHome) {
             Text("Home")
         }
     }

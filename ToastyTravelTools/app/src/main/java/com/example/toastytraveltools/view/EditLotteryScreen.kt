@@ -33,7 +33,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
@@ -49,7 +48,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -73,6 +71,9 @@ import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
+import com.example.toastytraveltools.view.theme.componentScaled
 
 /**
  * What the owner typed into the edit form. Dates are "yyyy-MM-dd" strings and numbers are
@@ -418,6 +419,7 @@ fun EditLotteryScreen(
                         )
                     }
                     Switch(
+                        modifier = Modifier.componentScaled(),
                         checked = form.limitWaitlist,
                         onCheckedChange = { input = form.copy(limitWaitlist = it) },
                         enabled = !drawn
@@ -435,7 +437,7 @@ fun EditLotteryScreen(
                 }
             }
 
-            Button(
+            ToastyButton(
                 shape = MaterialTheme.shapes.small,
                 // wait for the campsites, or saving would think none are selected
                 enabled = !isSaving && !campsiteRepository.isLoading,
@@ -514,7 +516,7 @@ private fun LotteryFormScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    TextButton(onClick = onNavigateBack) { Text("Back") }
+                    ToastyTextButton(onClick = onNavigateBack) { Text("Back") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = page)
             )

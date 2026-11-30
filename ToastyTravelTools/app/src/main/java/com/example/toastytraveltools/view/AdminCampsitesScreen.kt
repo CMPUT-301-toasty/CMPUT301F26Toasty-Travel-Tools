@@ -26,6 +26,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
 
 /**
  * Displays registered campsites and provides administrative controls.
@@ -69,7 +72,7 @@ fun AdminCampsitesScreen(
             TopAppBar(
                 title = { Text("Admin Campsites") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
+                    ToastyTextButton(onClick = onBack) {
                         Text("Back")
                     }
                 }
@@ -154,7 +157,7 @@ fun AdminCampsitesScreen(
                                         horizontalArrangement =
                                             Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Button(
+                                        ToastyButton(
                                             shape = MaterialTheme.shapes.small,
                                             onClick = {
                                                 selectedCampsite = campsite
@@ -163,7 +166,7 @@ fun AdminCampsitesScreen(
                                             Text("View campsite")
                                         }
 
-                                        OutlinedButton(
+                                        ToastyOutlinedButton(
                                             shape = MaterialTheme.shapes.small,
                                             onClick = {
                                                 deleteError = null
@@ -208,7 +211,7 @@ fun AdminCampsitesScreen(
 
                 Spacer(Modifier.height(20.dp))
 
-                OutlinedButton(
+                ToastyOutlinedButton(
                     shape = MaterialTheme.shapes.small,
                     onClick = {
                         selectedCampsite = null
@@ -219,7 +222,7 @@ fun AdminCampsitesScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                Button(
+                ToastyButton(
                     shape = MaterialTheme.shapes.small,
                     onClick = {
                         deleteError = null
@@ -273,7 +276,7 @@ fun AdminCampsitesScreen(
             },
 
             confirmButton = {
-                Button(
+                ToastyButton(
                     shape = MaterialTheme.shapes.small,
                     enabled = !isDeleting,
                     onClick = {
@@ -312,7 +315,7 @@ fun AdminCampsitesScreen(
             },
 
             dismissButton = {
-                OutlinedButton(
+                ToastyOutlinedButton(
                     shape = MaterialTheme.shapes.small,
                     enabled = !isDeleting,
                     onClick = {

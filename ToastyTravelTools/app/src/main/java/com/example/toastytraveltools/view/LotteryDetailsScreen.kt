@@ -32,12 +32,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,9 +61,11 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Locale
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableStateListOf
+import com.example.toastytraveltools.view.components.ToastyButton
+import com.example.toastytraveltools.view.components.ToastyOutlinedButton
+import com.example.toastytraveltools.view.components.ToastyTextButton
 
 
 /** Where a lottery's registration period is relative to [now]. */
@@ -179,7 +179,7 @@ fun LotteryDetailsScreen(
             .background(lotteryPageColor())
             .padding(20.dp)
     ) {
-        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+        ToastyTextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
             Text("Back")
         }
 
@@ -298,7 +298,7 @@ fun LotteryDetailsScreen(
         // pinned to the bottom of the screen; only the lottery's owner can edit it
         if (isCampsiteOwner(current.ownerId, deviceId)) {
             if(current.status != "drawn") {
-                OutlinedButton(
+                ToastyOutlinedButton(
                     onClick = { showInvite = true },
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier
@@ -308,7 +308,7 @@ fun LotteryDetailsScreen(
                     Text("Invite Owners")
                 }
             }
-            Button(
+            ToastyButton(
                 onClick = { onEditLottery(current.id) },
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
@@ -320,7 +320,7 @@ fun LotteryDetailsScreen(
         }
         // co-owners (accepted an invite) can add or remove their own campsites before the draw
         if (deviceId in current.coOwnerIds && current.status != "drawn") {
-            Button(
+            ToastyButton(
                 onClick = { showManageCampsites = true },
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
@@ -549,9 +549,9 @@ private fun WaitlistCard(
                 }
             },
             confirmButton = {
-                TextButton(
+                ToastyTextButton(
                     onClick = {
-                        if (messageText.isBlank()) return@TextButton
+                        if (messageText.isBlank()) return@ToastyTextButton
                         isSending = true
                         val targets = if (selectedId != null) listOf(selectedId) else entrants
 
@@ -581,7 +581,7 @@ private fun WaitlistCard(
                 }
             },
             dismissButton = {
-                TextButton(
+                ToastyTextButton(
                     onClick = {
                         showNotificationDialog = false
                         selectedEntrantId = null
@@ -615,7 +615,7 @@ private fun WaitlistCard(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    OutlinedButton(
+                    ToastyOutlinedButton(
                         onClick = {
                             selectedEntrantId = null
                             messageText = ""
@@ -757,7 +757,7 @@ private fun InviteOwnersDialog(
                                 Text("Invite sent")
                             }
                             else {
-                                Button(
+                                ToastyButton(
                                     onClick = {
                                         sendingId = ownerId
                                         error = null
@@ -787,7 +787,7 @@ private fun InviteOwnersDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            ToastyTextButton(onClick = onDismiss) {
                 Text("Done")
             }
         }
@@ -843,14 +843,14 @@ private fun ManageMyCampsitesDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            ToastyTextButton(
                 enabled = !saving,
                 onClick = {
                     val toAdd = selected.filter { it !in alreadyIn }
                     val toRemove = alreadyIn.filter { it !in selected }
                     if (toAdd.isEmpty() && toRemove.isEmpty()) {
                         onDismiss()
-                        return@TextButton
+                        return@ToastyTextButton
                     }
                     saving = true
                     error = null
@@ -870,7 +870,7 @@ private fun ManageMyCampsitesDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
+            ToastyTextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
         }
     )
 }
