@@ -10,42 +10,21 @@ import com.example.toastytraveltools.view.overlapsBookedDates
 import com.example.toastytraveltools.view.startOfDay
 import com.example.toastytraveltools.view.toBookingMillis
 import com.google.firebase.Timestamp
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 
 /**
  * Day arithmetic used by lottery booking: startOfDay/endOfDay, overlap checks, available days,
  * Firestore date parsing and the recap's nights/dates. Time zone is pinned to one with daylight
  * saving (Edmonton: DST starts 2027-03-14, ends 2027-11-07) so 23h/25h days are exercised.
  */
-class BookingDatesTests {
-
-    private lateinit var savedZone: TimeZone
-    private lateinit var savedLocale: Locale
-
-    @Before
-    fun pinZone() {
-        savedZone = TimeZone.getDefault()
-        savedLocale = Locale.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("America/Edmonton"))
-        Locale.setDefault(Locale.US)
-    }
-
-    @After
-    fun restoreZone() {
-        TimeZone.setDefault(savedZone)
-        Locale.setDefault(savedLocale)
-    }
+class BookingDatesTests : PinnedTimeZoneTest() {
 
     private fun local(y: Int, m: Int, d: Int, h: Int = 0, min: Int = 0, s: Int = 0, ms: Int = 0): Long =
         Calendar.getInstance().apply {

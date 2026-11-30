@@ -14,31 +14,17 @@ import com.example.toastytraveltools.view.entrantListFields
 import com.example.toastytraveltools.view.isOwnerBooking
 import com.example.toastytraveltools.view.reservationsWithoutEntrant
 import com.google.firebase.Timestamp
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
-import java.util.TimeZone
 
 /** Decisions pulled out of the Firestore repositories and the admin/owner loaders. */
-class RepositoryLogicTests {
-
-    private lateinit var savedZone: TimeZone
-
-    @Before
-    fun pinZone() {
-        savedZone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("America/Edmonton"))
-    }
-
-    @After
-    fun restoreZone() = TimeZone.setDefault(savedZone)
+class RepositoryLogicTests : PinnedTimeZoneTest() {
 
     // ---- ratingAfterRemoval ----
 

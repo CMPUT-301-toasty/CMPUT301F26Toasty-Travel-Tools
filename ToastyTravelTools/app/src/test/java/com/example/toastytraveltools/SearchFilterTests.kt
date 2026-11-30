@@ -4,28 +4,14 @@ import com.example.toastytraveltools.model.Campsite
 import com.example.toastytraveltools.view.bookingWindowCovers
 import com.example.toastytraveltools.view.campsiteMatchesQuery
 import com.example.toastytraveltools.view.matchesCampsiteFilters
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Before
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
-import java.util.TimeZone
 
 /** The Explore screen's text search and filter predicates. */
-class SearchFilterTests {
-
-    private lateinit var savedZone: TimeZone
-
-    @Before
-    fun pinZone() {
-        savedZone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("America/Edmonton"))
-    }
-
-    @After
-    fun restoreZone() = TimeZone.setDefault(savedZone)
+class SearchFilterTests : PinnedTimeZoneTest() {
 
     private val pine = Campsite(
         name = "Pine Ridge",

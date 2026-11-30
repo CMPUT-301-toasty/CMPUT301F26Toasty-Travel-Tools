@@ -15,34 +15,20 @@ import com.example.toastytraveltools.view.needsWinNotice
 import com.example.toastytraveltools.view.pickLotteryWinners
 import com.example.toastytraveltools.view.startOfDay
 import com.google.firebase.Timestamp
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
 import java.util.Random
-import java.util.TimeZone
 
 /**
  * The decisions behind drawing a lottery, claiming and declining a won spot, and the win/loss
  * notifications. These were pulled out of Firestore transactions in LotteryDraw.kt.
  */
-class LotteryClaimTests {
-
-    private lateinit var savedZone: TimeZone
-
-    @Before
-    fun pinZone() {
-        savedZone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("America/Edmonton"))
-    }
-
-    @After
-    fun restoreZone() = TimeZone.setDefault(savedZone)
+class LotteryClaimTests : PinnedTimeZoneTest() {
 
     private fun local(y: Int, m: Int, d: Int, h: Int = 0): Long =
         Calendar.getInstance().apply { clear(); set(y, m - 1, d, h, 0) }.timeInMillis

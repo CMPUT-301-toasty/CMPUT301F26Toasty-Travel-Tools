@@ -7,34 +7,13 @@ import com.example.toastytraveltools.view.lotterySubtitle
 import com.example.toastytraveltools.view.lotteryTitle
 import com.example.toastytraveltools.view.registrationSummary
 import com.google.firebase.Timestamp
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Test
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 
 /** Text shown for lotteries: list titles/subtitles, the registration line, and result notifications. */
-class LotteryTextTests {
-
-    private lateinit var savedZone: TimeZone
-    private lateinit var savedLocale: Locale
-
-    @Before
-    fun pin() {
-        savedZone = TimeZone.getDefault()
-        savedLocale = Locale.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("America/Edmonton"))
-        Locale.setDefault(Locale.US)
-    }
-
-    @After
-    fun restore() {
-        TimeZone.setDefault(savedZone)
-        Locale.setDefault(savedLocale)
-    }
+class LotteryTextTests : PinnedTimeZoneTest() {
 
     private fun ts(y: Int, m: Int, d: Int) =
         Timestamp(Date(Calendar.getInstance().apply { clear(); set(y, m - 1, d) }.timeInMillis))

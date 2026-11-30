@@ -16,30 +16,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.After
-import org.junit.Before
-import java.util.Locale
-import java.util.TimeZone
 
-class EditLotteryTests {
-
-    private lateinit var savedZone: TimeZone
-    private lateinit var savedLocale: Locale
-
-    @Before
-    fun pinZone() {
-        savedZone = TimeZone.getDefault()
-        savedLocale = Locale.getDefault()
-        // a zone with daylight saving, far from UTC, so UTC/local mix-ups show up
-        TimeZone.setDefault(TimeZone.getTimeZone("America/Edmonton"))
-        Locale.setDefault(Locale.US)
-    }
-
-    @After
-    fun restoreZone() {
-        TimeZone.setDefault(savedZone)
-        Locale.setDefault(savedLocale)
-    }
+class EditLotteryTests : PinnedTimeZoneTest() {
 
     private fun ts(date: String) = Timestamp(parseLotteryDate(date)!!)
 

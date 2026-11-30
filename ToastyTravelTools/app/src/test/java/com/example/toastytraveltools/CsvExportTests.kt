@@ -4,31 +4,17 @@ import com.example.toastytraveltools.model.Reservation
 import com.example.toastytraveltools.view.cancellationToCsv
 import com.example.toastytraveltools.view.reservationToCsv
 import com.google.firebase.Timestamp
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Ignore
 import org.junit.Test
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 
 /** The "Download CSV" files on the confirmation and cancellation pages. */
-class CsvExportTests {
-
-    private lateinit var savedZone: TimeZone
-
-    @Before
-    fun pinZone() {
-        savedZone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("America/Edmonton"))
-    }
-
-    @After
-    fun restoreZone() = TimeZone.setDefault(savedZone)
+class CsvExportTests : PinnedTimeZoneTest() {
 
     private fun localTs(y: Int, m: Int, d: Int, h: Int = 0) =
         Timestamp(Date(Calendar.getInstance().apply { clear(); set(y, m - 1, d, h, 0) }.timeInMillis))
