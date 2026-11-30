@@ -20,49 +20,49 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 
 | function | file | bucket | existing tests | plan |
 |---|---|---|---|---|
-| addCampsite | controller/CampsiteRepository.kt | B | – | defer: Storage upload + Firestore write, no pure decision |
-| deleteCampsite | controller/CampsiteRepository.kt | B | – | defer: single Firestore delete + Storage cleanup |
-| deleteCampsiteAndRelatedData | controller/CampsiteRepository.kt | B | – | extract `lotteryCampsiteFieldsWithout`; rest (batch, reads) deferred |
-| removeCampsiteImage | controller/CampsiteRepository.kt | B | – | defer: Firestore arrayRemove + Storage delete |
-| updateCampsite | controller/CampsiteRepository.kt | B | – | defer: Storage upload then Firestore set |
-| acceptInvite | controller/LotteryRepository.kt | B | – | defer: transaction with two reads, checks need document snapshots |
-| addLottery | controller/LotteryRepository.kt | B | – | defer: single Firestore write |
-| declineInvite | controller/LotteryRepository.kt | B | – | defer: blank-id guard + single update |
-| joinWaitlist | controller/LotteryRepository.kt | B | – | extract `waitlistIsFull` |
-| listenToLotteriesForCampsite | controller/LotteryRepository.kt | B | – | defer: snapshot listener (sorting is one `sortedByDescending`) |
-| listenToLottery | controller/LotteryRepository.kt | B | – | defer: snapshot listener |
-| listenToMyInvites | controller/LotteryRepository.kt | B | – | defer: snapshot listener |
-| sendInvite | controller/LotteryRepository.kt | B | – | extract `isValidInvite` |
-| updateLottery | controller/LotteryRepository.kt | B | – | defer: pass-through update |
-| updateMyCampsites | controller/LotteryRepository.kt | B | – | extract `mergeLotteryCampsiteIds` |
-| addMessage | controller/MessageRepository.kt | B | – | defer: single write |
-| findOwnerId | controller/MessageRepository.kt | B | – | defer: single query |
-| listenToConversation | controller/MessageRepository.kt | B | – | extract `sortMessagesOldestFirst` |
-| sendMessage | controller/MessageRepository.kt | B | – | defer: single write |
-| updateMessage | controller/MessageRepository.kt | B | – | defer: single write |
-| addReservation | controller/ReservationRepository.kt | B | – | defer: single write |
-| removeRating | controller/ReservationRepository.kt | B | – | extract `ratingAfterRemoval` (from private `recalculateRating`) |
-| removeReview | controller/ReservationRepository.kt | B | – | defer: decision is `isMessageId` (tested) |
+| addCampsite | controller/CampsiteRepository.kt | B | – | **deferred**: Storage upload + Firestore write, no pure decision |
+| deleteCampsite | controller/CampsiteRepository.kt | B | – | **deferred**: single Firestore delete + Storage cleanup |
+| deleteCampsiteAndRelatedData | controller/CampsiteRepository.kt | B | – | **extracted**: `lotteryCampsiteFieldsWithout`; rest (batch, reads) deferred (unit tested; the Firestore part is deferred) |
+| removeCampsiteImage | controller/CampsiteRepository.kt | B | – | **deferred**: Firestore arrayRemove + Storage delete |
+| updateCampsite | controller/CampsiteRepository.kt | B | – | **deferred**: Storage upload then Firestore set |
+| acceptInvite | controller/LotteryRepository.kt | B | – | **deferred**: transaction with two reads, checks need document snapshots |
+| addLottery | controller/LotteryRepository.kt | B | – | **deferred**: single Firestore write |
+| declineInvite | controller/LotteryRepository.kt | B | – | **deferred**: blank-id guard + single update |
+| joinWaitlist | controller/LotteryRepository.kt | B | – | **extracted**: `waitlistIsFull` (unit tested; the Firestore part is deferred) |
+| listenToLotteriesForCampsite | controller/LotteryRepository.kt | B | – | **deferred**: snapshot listener (sorting is one `sortedByDescending`) |
+| listenToLottery | controller/LotteryRepository.kt | B | – | **deferred**: snapshot listener |
+| listenToMyInvites | controller/LotteryRepository.kt | B | – | **deferred**: snapshot listener |
+| sendInvite | controller/LotteryRepository.kt | B | – | **extracted**: `isValidInvite` (unit tested; the Firestore part is deferred) |
+| updateLottery | controller/LotteryRepository.kt | B | – | **deferred**: pass-through update |
+| updateMyCampsites | controller/LotteryRepository.kt | B | – | **extracted**: `mergeLotteryCampsiteIds` (unit tested; the Firestore part is deferred) |
+| addMessage | controller/MessageRepository.kt | B | – | **deferred**: single write |
+| findOwnerId | controller/MessageRepository.kt | B | – | **deferred**: single query |
+| listenToConversation | controller/MessageRepository.kt | B | – | **extracted**: `sortMessagesOldestFirst` (unit tested; the Firestore part is deferred) |
+| sendMessage | controller/MessageRepository.kt | B | – | **deferred**: single write |
+| updateMessage | controller/MessageRepository.kt | B | – | **deferred**: single write |
+| addReservation | controller/ReservationRepository.kt | B | – | **deferred**: single write |
+| removeRating | controller/ReservationRepository.kt | B | – | **extracted**: `ratingAfterRemoval` (from private `recalculateRating`) (unit tested; the Firestore part is deferred) |
+| removeReview | controller/ReservationRepository.kt | B | – | **deferred**: decision is `isMessageId` (tested) |
 | AdminCampsitesScreen | view/AdminCampsitesScreen.kt | C | – | **deferred**: takes a live `CampsiteRepository`, no way to inject fake campsites |
 | AdminDashboardScreen | view/AdminDashboardScreen.kt | C | – | **tested**: UITests.adminDashboard_listsEveryAdminTool (render + click actions; navigating needs a graph) |
 | AdminImagesScreen | view/AdminImagesScreen.kt | C | – | **deferred**: loads from Firestore inside the screen |
-| loadImages | view/AdminImagesScreen.kt | D | – | local function inside a Composable (effectively private) |
-| removeImage | view/AdminImagesScreen.kt | D | – | local function inside a Composable (effectively private) |
+| loadImages | view/AdminImagesScreen.kt | D | – | **skipped**: local function inside a Composable (effectively private) |
+| removeImage | view/AdminImagesScreen.kt | D | – | **skipped**: local function inside a Composable (effectively private) |
 | AdminMessageLogsScreen | view/AdminMessageLogsScreen.kt | C | – | **deferred**: loads from Firestore inside the screen |
 | AdminNotificationLogsScreen | view/AdminNotificationLogsScreen.kt | C | – | **deferred**: loads from Firestore inside the screen |
 | AdminProfilesScreen | view/AdminProfilesScreen.kt | C | – | **deferred**: loads from Firestore inside the screen |
-| removeEntrantProfile | view/AdminProfilesScreen.kt | B | – | extract `entrantListFields`, `reservationsWithoutEntrant` |
-| removeOwnerAndCampsitesFromAdminProfiles | view/AdminProfilesScreen.kt | B | – | defer: only sequencing of Firestore calls |
+| removeEntrantProfile | view/AdminProfilesScreen.kt | B | – | **extracted**: `entrantListFields`, `reservationsWithoutEntrant` (unit tested; the Firestore part is deferred) |
+| removeOwnerAndCampsitesFromAdminProfiles | view/AdminProfilesScreen.kt | B | – | **deferred**: only sequencing of Firestore calls |
 | AdminReviewsScreen | view/AdminReviewsScreen.kt | C | – | **deferred**: takes a live `ReservationRepository` |
 | rememberReviewText | view/AdminReviewsScreen.kt | C | – | **deferred**: Firestore read in a LaunchedEffect; branch is `isMessageId` (tested) |
 | CampsiteDetailsScreen | view/CampsiteDetailsScreen.kt | C | – | **deferred**: loads campsite, reviews and lotteries from Firestore |
 | displayQrCode | view/CampsiteDetailsScreen.kt | C | – | **tested**: UITests.qrCode_isShownWithALabel |
 | displayReviews | view/CampsiteDetailsScreen.kt | C | – | **deferred**: loads reviews from Firestore in a LaunchedEffect; its filter is `reviewsFromOthers` (unit tested) |
-| generateQrCode | view/CampsiteDetailsScreen.kt | B | – | extract `qrCodeModules` (A\*, uses `Log`) |
+| generateQrCode | view/CampsiteDetailsScreen.kt | B | – | **extracted**: `qrCodeModules` (A\*, uses `Log`) (unit tested; the Firestore part is deferred) |
 | isMessageId | view/CampsiteDetailsScreen.kt | A | – | **tested**: ReviewTests |
-| loadCampsiteReviews | view/CampsiteDetailsScreen.kt | B | – | defer: single query |
+| loadCampsiteReviews | view/CampsiteDetailsScreen.kt | B | – | **deferred**: single query |
 | reviewRow | view/CampsiteDetailsScreen.kt | C | – | **deferred**: two Firestore reads before anything renders |
-| updateScore | view/CampsiteDetailsScreen.kt | B | – | extract `campsiteAverageRating` (+ regression for PR #157) |
+| updateScore | view/CampsiteDetailsScreen.kt | B | – | **extracted**: `campsiteAverageRating` (+ regression for PR #157) (unit tested; the Firestore part is deferred) |
 | CampsiteImageCarousel | view/CampsiteImages.kt | C | – | **tested**: UITests.campsitePhotos_emptyStates |
 | CampsiteImagePicker | view/CampsiteImages.kt | C | – | **tested**: UITests.imagePicker_* (+1 @Ignore, bug #10) |
 | CampsiteThumbnail | view/CampsiteImages.kt | C | – | **tested**: UITests.campsitePhotos_emptyStates |
@@ -70,7 +70,7 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | OwnerActionsCard | view/CampsiteOwnerActions.kt | C | via CampsiteActionsSection | **tested**: UITests.ownerActions_whileDeleting_deleteIsLocked_andErrorShows |
 | CampsiteRulesEditor | view/CampsiteRules.kt | C | – | **tested**: UITests.rulesEditor_* |
 | RulesAgreement | view/CampsiteRules.kt | C | – | **tested**: UITests.rulesAgreement_* |
-| addRule | view/CampsiteRules.kt | D | – | local function inside a Composable (covered by editor UI test) |
+| addRule | view/CampsiteRules.kt | D | – | **skipped**: local function inside a Composable (covered by editor UI test) |
 | canConfirmReservation | view/CampsiteRules.kt | A | CampsiteRulesTests | **tested**: CampsiteRulesTests |
 | cleanRules | view/CampsiteRules.kt | A | CampsiteRulesTests | **tested**: CampsiteRulesTests |
 | CancellationScreen | view/CancellationScreen.kt | C | – | **tested**: UITests.cancellation_showsTheBooking_andGoesHome |
@@ -92,27 +92,27 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | lotteryWinnerCount | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
 | registrationState | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
 | registrationSummary | view/LotteryDetailsScreen.kt | A | – | **tested**: LotteryTextTests |
-| sendWaitlistNotification | view/LotteryDetailsScreen.kt | B | – | defer: per-entrant Firestore reads, counting only |
+| sendWaitlistNotification | view/LotteryDetailsScreen.kt | B | – | **deferred**: per-entrant Firestore reads, counting only |
 | waitlistPlacesLeft | view/LotteryDetailsScreen.kt | A | LotteryDetailsTests | **tested**: LotteryDetailsTests |
-| claimLotterySpot | view/LotteryDraw.kt | B | – | extract `claimRequestProblem`, `lotteryClaimProblem` |
-| declineLotterySpot | view/LotteryDraw.kt | B | – | extract `lotteryDeclineProblem` |
-| drawDueLotteries | view/LotteryDraw.kt | B | – | extract `isDueForDraw` |
-| drawLottery | view/LotteryDraw.kt | B | – | extract `lotteryDrawProblem`, `pickLotteryWinners` |
+| claimLotterySpot | view/LotteryDraw.kt | B | – | **extracted**: `claimRequestProblem`, `lotteryClaimProblem` (unit tested; the Firestore part is deferred) |
+| declineLotterySpot | view/LotteryDraw.kt | B | – | **extracted**: `lotteryDeclineProblem` (unit tested; the Firestore part is deferred) |
+| drawDueLotteries | view/LotteryDraw.kt | B | – | **extracted**: `isDueForDraw` (unit tested; the Firestore part is deferred) |
+| drawLottery | view/LotteryDraw.kt | B | – | **extracted**: `lotteryDrawProblem`, `pickLotteryWinners` (unit tested; the Firestore part is deferred) |
 | endOfDay | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
 | hasAvailableDates | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
-| listenForLotteryLosses | view/LotteryDraw.kt | B | – | extract `needsLossNotice` |
-| listenForLotteryWins | view/LotteryDraw.kt | B | – | extract `needsWinNotice` |
-| loadBookedDates | view/LotteryDraw.kt | B | – | defer query; make `toBookingMillis` internal and test it |
-| loadCampsiteName | view/LotteryDraw.kt | B | – | defer: single read |
-| loadClaimableLotteries | view/LotteryDraw.kt | B | – | extract `isClaimableBy` |
-| loadLotteryCampsites | view/LotteryDraw.kt | B | – | defer: reads only |
+| listenForLotteryLosses | view/LotteryDraw.kt | B | – | **extracted**: `needsLossNotice` (unit tested; the Firestore part is deferred) |
+| listenForLotteryWins | view/LotteryDraw.kt | B | – | **extracted**: `needsWinNotice` (unit tested; the Firestore part is deferred) |
+| loadBookedDates | view/LotteryDraw.kt | B | – | **deferred**: the whereIn query; its date parsing `toBookingMillis` (now internal) is unit tested |
+| loadCampsiteName | view/LotteryDraw.kt | B | – | **deferred**: single read |
+| loadClaimableLotteries | view/LotteryDraw.kt | B | – | **extracted**: `isClaimableBy` (unit tested; the Firestore part is deferred) |
+| loadLotteryCampsites | view/LotteryDraw.kt | B | – | **deferred**: reads only |
 | overlapsBookedDates | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
 | startOfDay | view/LotteryDraw.kt | A | – | **tested**: BookingDatesTests |
-| canPost | view/LotteryNotifier.kt | D | – | Android permission/SDK check, framework glue |
-| send (LotteryNotifier) | view/LotteryNotifier.kt | B | – | extract `lotteryResultText` |
+| canPost | view/LotteryNotifier.kt | D | – | **skipped**: Android permission/SDK check, framework glue |
+| send (LotteryNotifier) | view/LotteryNotifier.kt | B | – | **extracted**: `lotteryResultText` (unit tested; the Firestore part is deferred) |
 | OwnerLotteriesScreen | view/OwnerLotteriesScreen.kt | C | – | **tested**: UITests.ownerLotteries_* |
 | OwnerScreenBooking | view/OwnerScreenBooking.kt | C | – | **deferred**: loads bookings from Firestore inside the screen |
-| loadOwnerReservations | view/OwnerScreenBooking.kt | B | – | extract `isOwnerBooking` |
+| loadOwnerReservations | view/OwnerScreenBooking.kt | B | – | **extracted**: `isOwnerBooking` (unit tested; the Firestore part is deferred) |
 | CampsitePickerRow | view/OwnerScreens.kt | C | – | **tested**: UITests.campsitePicker_tappingTheRowToggles |
 | LotteryDateRangeField | view/OwnerScreens.kt | C | – | **tested**: UITests.dateRangeField_showsTheDays_andCancelKeepsThem |
 | OwnerScreenAddCampsite | view/OwnerScreens.kt | C | UITests (empty submit) | **tested**: UITests.addCampsite_* (empty submit, bad occupancy, rules editor + photos visible) |
@@ -121,7 +121,7 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | firstBookingDay | view/OwnerScreens.kt | A | LotteryDatePickerTests | **tested**: LotteryDatePickerTests |
 | lotteryDayToPickerMillis | view/OwnerScreens.kt | A | LotteryDatePickerTests | **tested**: LotteryDatePickerTests |
 | pickerMillisToLotteryDay | view/OwnerScreens.kt | A | LotteryDatePickerTests | **tested**: LotteryDatePickerTests |
-| todayLotteryDay | view/OwnerScreens.kt | D | – | one-line format of "now"; no logic of its own |
+| todayLotteryDay | view/OwnerScreens.kt | D | – | **skipped**: one-line format of "now"; no logic of its own |
 | OwnerSentNotificationsScreen | view/OwnerSentNotificationsScreen.kt | C | – | **deferred**: listens to Firestore inside the screen |
 | OwnerSitesScreen | view/OwnerSitesScreen.kt | C | – | **tested**: UITests.ownerSites_* |
 | isCampsiteOwner | view/Ownership.kt | A | OwnershipTests | **tested**: OwnershipTests |
@@ -130,72 +130,72 @@ Paths are relative to `ToastyTravelTools/app/src/main/java/com/example/toastytra
 | LotteryInvitationsSection | view/ProfileScreen.kt | C | – | **tested**: UITests.lotteryInvitations_* |
 | ProfileHostingSection | view/ProfileScreen.kt | C | UITests | **tested**: UITests.profile_listsMyLotteries…, profile_noLotteries… (existing). Not called from production since bea29f6, see bug #14 |
 | ProfileScreen | view/ProfileScreen.kt | C | UITests (admin gating, campsites) | **tested**: UITests.profile_* (admin gating, Manager Dashboard entry; 4 out-of-date tests rewritten) |
-| deleteProfile | view/ProfileScreen.kt | B | – | defer: Firestore + Storage only |
-| loadProfile | view/ProfileScreen.kt | B | – | defer: single read |
+| deleteProfile | view/ProfileScreen.kt | B | – | **deferred**: Firestore + Storage only |
+| loadProfile | view/ProfileScreen.kt | B | – | **deferred**: single read |
 | lotterySubtitle | view/ProfileScreen.kt | A | – | **tested**: LotteryTextTests |
 | lotteryTitle | view/ProfileScreen.kt | A | – | **tested**: LotteryTextTests |
-| removeProfileImage | view/ProfileScreen.kt | B | – | defer: Firestore + Storage only |
-| saveProfile | view/ProfileScreen.kt | B | – | defer: single write |
-| setNotificationsEnabled | view/ProfileScreen.kt | B | – | defer: single write |
-| uploadProfileImage | view/ProfileScreen.kt | B | – | defer: Storage + Firestore only |
+| removeProfileImage | view/ProfileScreen.kt | B | – | **deferred**: Firestore + Storage only |
+| saveProfile | view/ProfileScreen.kt | B | – | **deferred**: single write |
+| setNotificationsEnabled | view/ProfileScreen.kt | B | – | **deferred**: single write |
+| uploadProfileImage | view/ProfileScreen.kt | B | – | **deferred**: Storage + Firestore only |
 | validateEmail | view/ProfileScreen.kt | A\* | ModelAndValidationTests (blank) | **tested**: InstrumentedLogicTests + ModelAndValidationTests (blank) |
 | validateName | view/ProfileScreen.kt | A | ModelAndValidationTests | **tested**: ModelAndValidationTests |
 | validatePhone | view/ProfileScreen.kt | A\* | – | **tested**: InstrumentedLogicTests (+1 @Ignore, bug #5) |
 | averageRating | view/RatingFormat.kt | A | RatingFormatTests | **tested**: RatingFormatTests |
 | ratingLabel | view/RatingFormat.kt | A | RatingFormatTests | **tested**: RatingFormatTests |
 | ratingRowText | view/RatingFormat.kt | A | RatingFormatTests | **tested**: RatingFormatTests |
-| ifEnabled | view/ReservationNotifier.kt | B | – | defer: single read gating a callback |
-| send (ReservationNotifier) | view/ReservationNotifier.kt | B | – | defer: Android notification glue |
-| sendCancelled | view/ReservationNotifier.kt | B | – | defer: Android notification glue |
+| ifEnabled | view/ReservationNotifier.kt | B | – | **deferred**: single read gating a callback |
+| send (ReservationNotifier) | view/ReservationNotifier.kt | B | – | **deferred**: Android notification glue |
+| sendCancelled | view/ReservationNotifier.kt | B | – | **deferred**: Android notification glue |
 | CampsiteRulesDialog | view/ReservationScreen.kt | C | – | **tested**: UITests.rulesStep_acceptStaysDisabledUntilTicked |
 | ChooseCampsiteDialog | view/ReservationScreen.kt | C | – | **tested**: UITests.chooseCampsite_* |
 | ClaimSpotDialog | view/ReservationScreen.kt | C | – | **tested**: UITests.claimDates_* (guests and no-dates validation; picking days on the calendar not driven) |
 | ReservationRecapDialog | view/ReservationScreen.kt | C | – | **tested**: UITests.recap_* |
 | ReservationScreen | view/ReservationScreen.kt | C | – | **deferred**: loads reservations/lotteries from Firestore |
-| askToDecline | view/ReservationScreen.kt | D | – | local function inside a Composable |
-| cancelReservation | view/ReservationScreen.kt | B | – | defer: transaction-only |
+| askToDecline | view/ReservationScreen.kt | D | – | **skipped**: local function inside a Composable |
+| cancelReservation | view/ReservationScreen.kt | B | – | **deferred**: transaction-only |
 | claimNights | view/ReservationScreen.kt | A | CampsiteRulesTests | **tested**: BookingDatesTests (+1 @Ignore, bug #13) |
 | formatClaimDates | view/ReservationScreen.kt | A | – | **tested**: BookingDatesTests |
-| loadReservations | view/ReservationScreen.kt | B | – | defer: single query |
+| loadReservations | view/ReservationScreen.kt | B | – | **deferred**: single query |
 | CampsiteRow | view/SearchScreen.kt | C | – | **tested**: UITests.campsiteRow_showsTheCampsite_andOpensIt |
 | SearchScreen | view/SearchScreen.kt | C | UITests | **tested**: UITests.explore_* (existing + QR button label) |
-| filter_search | view/SearchScreen.kt | B | – | extract `matchesCampsiteFilters`, `bookingWindowCovers` |
-| qrScanner | view/SearchScreen.kt | D | – | Play Services scanner glue, needs a camera |
-| runSearch | view/SearchScreen.kt | D | – | local function inside a Composable |
-| searchCampsite | view/SearchScreen.kt | B | – | extract `campsiteMatchesQuery` |
-| searchMyCampsites | view/SearchScreen.kt | B | – | defer: single query |
-| toCampsiteSafely | view/SearchScreen.kt | B | – | defer: needs a `DocumentSnapshot`, which can't be built without Firestore |
+| filter_search | view/SearchScreen.kt | B | – | **extracted**: `matchesCampsiteFilters`, `bookingWindowCovers` (unit tested; the Firestore part is deferred) |
+| qrScanner | view/SearchScreen.kt | D | – | **skipped**: Play Services scanner glue, needs a camera |
+| runSearch | view/SearchScreen.kt | D | – | **skipped**: local function inside a Composable |
+| searchCampsite | view/SearchScreen.kt | B | – | **extracted**: `campsiteMatchesQuery` (unit tested; the Firestore part is deferred) |
+| searchMyCampsites | view/SearchScreen.kt | B | – | **deferred**: single query |
+| toCampsiteSafely | view/SearchScreen.kt | B | – | **deferred**: needs a `DocumentSnapshot`, which can't be built without Firestore |
 | ToastyTravelToolsApp | view/ToastyTravelToolsApp.kt | C | – | **deferred**: the whole NavHost with live repositories |
-| adminOnly | view/ToastyTravelToolsApp.kt | D | – | local wrapper around `AdminGate` (tested) |
-| goToExplore | view/ToastyTravelToolsApp.kt | D | – | local navigation helper |
-| goToTab | view/ToastyTravelToolsApp.kt | D | – | local navigation helper |
+| adminOnly | view/ToastyTravelToolsApp.kt | D | – | **skipped**: local wrapper around `AdminGate` (tested) |
+| goToExplore | view/ToastyTravelToolsApp.kt | D | – | **skipped**: local navigation helper |
+| goToTab | view/ToastyTravelToolsApp.kt | D | – | **skipped**: local navigation helper |
 | AdminGate | view/components/AdminGate.kt | C | UITests | **tested**: UITests.adminGate_* (existing) |
-| rememberIsAdmin | view/components/AdminGate.kt | B | – | defer: snapshot listener |
+| rememberIsAdmin | view/components/AdminGate.kt | B | – | **deferred**: snapshot listener |
 | ConfirmDestructiveDialog | view/components/ConfirmDestructiveDialog.kt | C | via CampsiteActionsSection | **tested**: UITests.destructiveDialog_* and via details_delete_* |
 | ToastyBottomBar | view/components/ToastyBottomBar.kt | C | via bottom bars | **tested** through both bottom-bar tests |
 | ToastyNavItem | view/components/ToastyBottomBar.kt | C | via bottom bars | **tested** through both bottom-bar tests (Tab role, selected state, click) |
 | ToastyMainBottomBar | view/components/ToastyMainBottomBar.kt | C | UITests | **tested**: UITests.mainBottomBar_eachTab_… (one loop over tabs) |
 | ToastyNavRow | view/components/ToastyNavRow.kt | C | – | **tested**: UITests.navRow_showsSubtitle_andOpens |
-| ToastySectionLabel | view/components/ToastyNavRow.kt | D | – | uppercases a label; asserting it would be one test per static label |
+| ToastySectionLabel | view/components/ToastyNavRow.kt | D | – | **skipped**: uppercases a label; asserting it would be one test per static label |
 | ToastyOwnerBottomBar | view/components/ToastyOwnerBottomBar.kt | C | – | **tested**: UITests.ownerBottomBar_eachTab_… (one loop over tabs) |
-| ToastyTravelToolsTheme | view/theme/Theme.kt | D | – | theme file |
+| ToastyTravelToolsTheme | view/theme/Theme.kt | D | – | **skipped**: theme file |
 
 ## Types with meaningful defaults
 
 | type | file | bucket | existing tests | plan |
 |---|---|---|---|---|
 | Campsite | model/Campsite.kt | A | ModelAndValidationTests, CampsiteRulesTests | **tested**: ModelAndValidationTests, CampsiteRulesTests |
-| Lottery | model/Lottery.kt | D | ModelAndValidationTests | defaults carry no business meaning; drop assignment test |
+| Lottery | model/Lottery.kt | D | ModelAndValidationTests | **skipped**: defaults carry no business meaning; drop assignment test |
 | LotteryInvite | model/LotteryInvite.kt | A | – | **tested**: ModelAndValidationTests |
-| Message | model/Message.kt | D | – | plain data holder |
+| Message | model/Message.kt | D | – | **skipped**: plain data holder |
 | Reservation | model/Reservation.kt | A | ModelAndValidationTests, CampsiteRulesTests | **tested**: ModelAndValidationTests, CampsiteRulesTests |
 | UserProfile | model/UserProfile.kt | A | ModelAndValidationTests | **tested**: ModelAndValidationTests |
-| AdminImage, AdminProfile | model/Admin*.kt | D | – | plain data holders |
-| LotteryEditInput / LotteryEditResult | view/EditLotteryScreen.kt | D | – | inputs/outputs of `validateLotteryEdit` |
-| PendingClaim | view/ReservationScreen.kt | D | – | input of `claimNights` |
-| SentNotificationLog | view/OwnerSentNotificationsScreen.kt | D | – | plain data holder |
-| RegistrationState, MainTab, OwnerTab | view/… | D | – | enums |
-| MainActivity.onCreate | MainActivity.kt | D | – | framework entry point |
+| AdminImage, AdminProfile | model/Admin*.kt | D | – | **skipped**: plain data holders |
+| LotteryEditInput / LotteryEditResult | view/EditLotteryScreen.kt | D | – | **skipped**: inputs/outputs of `validateLotteryEdit` |
+| PendingClaim | view/ReservationScreen.kt | D | – | **skipped**: input of `claimNights` |
+| SentNotificationLog | view/OwnerSentNotificationsScreen.kt | D | – | **skipped**: plain data holder |
+| RegistrationState, MainTab, OwnerTab | view/… | D | – | **skipped**: enums |
+| MainActivity.onCreate | MainActivity.kt | D | – | **skipped**: framework entry point |
 
 ## Extracted functions (new, for testability)
 
