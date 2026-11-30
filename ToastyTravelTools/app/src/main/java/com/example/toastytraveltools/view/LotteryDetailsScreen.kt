@@ -27,13 +27,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,8 +60,13 @@ import com.example.toastytraveltools.controller.LotteryRepository
 import com.example.toastytraveltools.model.Campsite
 import com.example.toastytraveltools.model.Lottery
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Locale
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.mutableStateListOf
+
 
 /** Where a lottery's registration period is relative to [now]. */
 enum class RegistrationState { NOT_STARTED, OPEN, CLOSED }
@@ -115,6 +125,8 @@ fun LotteryDetailsScreen(
     var lottery by remember { mutableStateOf<Lottery?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var showInvite by remember { mutableStateOf(false)}
+    var showManageCampsites by remember { mutableStateOf(false) }
 
     DisposableEffect(lotteryId) {
         val registration = lotteryRepository.listenToLottery(
@@ -242,12 +254,30 @@ fun LotteryDetailsScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                WaitlistCard(waitlist = current.waitlist, winners = current.winners)
+                WaitlistCard(
+                    ownerId = deviceId,
+                    lotteryId = current.id,
+                    lotteryName = lotteryHeading(current, campsites),
+                    waitlist = current.waitlist,
+                    winners = current.winners
+                )
             }
+
         }
 
         // pinned to the bottom of the screen; only the lottery's owner can edit it
         if (isCampsiteOwner(current.ownerId, deviceId)) {
+            if(current.status != "drawn") {
+                OutlinedButton(
+                    onClick = { showInvite = true },
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                ) {
+                    Text("Invite Owners")
+                }
+            }
             Button(
                 onClick = { onEditLottery(current.id) },
                 shape = MaterialTheme.shapes.small,
@@ -257,6 +287,35 @@ fun LotteryDetailsScreen(
             ) {
                 Text("Edit lottery")
             }
+        }
+        // co-owners (accepted an invite) can add or remove their own campsites before the draw
+        if (deviceId in current.coOwnerIds && current.status != "drawn") {
+            Button(
+                onClick = { showManageCampsites = true },
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+            ) {
+                Text("Manage my campsites")
+            }
+        }
+        if (showInvite) {
+            InviteOwnersDialog(
+                lottery = current,
+                allCampsites = campsiteRepository.campsites,
+                myId = deviceId,
+                lotteryRepository = lotteryRepository,
+                onDismiss = { showInvite = false }
+            )
+        }
+        if (showManageCampsites) {
+            ManageMyCampsitesDialog(
+                lottery = current,
+                myCampsites = ownedCampsites(campsiteRepository.campsites, deviceId),
+                lotteryRepository = lotteryRepository,
+                onDismiss = { showManageCampsites = false }
+            )
         }
     }
 }
@@ -330,14 +389,79 @@ private fun SelectedCampsiteRow(campsite: Campsite, waitlistCapacity: Int?) {
 }
 
 /**
+ * Sends a notification log to entrants in [targetEntrantIds], excluding those who opted out.
+ */
+fun sendWaitlistNotification(
+    ownerId: String,
+    lotteryId: String,
+    lotteryName: String,
+    targetEntrantIds: List<String>,
+    recipientNames: Map<String, String>,
+    messageText: String,
+    onDone: (Int) -> Unit,
+    onError: (Exception) -> Unit
+) {
+    val db = FirebaseFirestore.getInstance()
+    if (targetEntrantIds.isEmpty()) {
+        onDone(0)
+        return
+    }
+
+    var sentCount = 0
+    var processedCount = 0
+
+    targetEntrantIds.forEach { entrantId ->
+        db.collection("entrants").document(entrantId).get()
+            .addOnSuccessListener { doc ->
+                val enabled = doc.getBoolean("notificationsEnabled") ?: true
+                if (enabled) {
+                    val log = mapOf(
+                        "sender" to "Owner",
+                        "ownerId" to ownerId,
+                        "recipientId" to entrantId,
+                        "recipientName" to (recipientNames[entrantId] ?: "Entrant"),
+                        "message" to messageText,
+                        "lotteryId" to lotteryId,
+                        "lotteryName" to lotteryName,
+                        "timestamp" to Timestamp.now()
+                    )
+                    db.collection("notification_logs").add(log)
+                    sentCount++
+                }
+                processedCount++
+                if (processedCount == targetEntrantIds.size) {
+                    onDone(sentCount)
+                }
+            }
+            .addOnFailureListener {
+                processedCount++
+                if (processedCount == targetEntrantIds.size) {
+                    onDone(sentCount)
+                }
+            }
+    }
+}
+
+/**
  * Lists the name of everyone who entered, looked up from their entrant profiles. Winners are taken
  * off the waitlist when the lottery is drawn, so they're listed first and marked as winners.
  */
 @Composable
-private fun WaitlistCard(waitlist: List<String>, winners: List<String>) {
+private fun WaitlistCard(
+    ownerId: String,
+    lotteryId: String,
+    lotteryName: String,
+    waitlist: List<String>,
+    winners: List<String>
+) {
     val entrants = (winners + waitlist).distinct()
-    // entrant id -> name, filled in as each profile loads
     val names = remember { mutableStateMapOf<String, String>() }
+
+    var showNotificationDialog by remember { mutableStateOf(false) }
+    var selectedEntrantId by remember { mutableStateOf<String?>(null) }
+    var messageText by remember { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(entrants) {
         entrants.filter { it !in names }.forEach { entrantId ->
@@ -349,6 +473,91 @@ private fun WaitlistCard(waitlist: List<String>, winners: List<String>) {
         }
     }
 
+    if (showNotificationDialog) {
+        val selectedId = selectedEntrantId
+        val recipientLabel = if (selectedId != null) {
+            "Recipient: ${names[selectedId] ?: "Entrant"}"
+        } else {
+            "Recipients: All waitlist entrants (${entrants.size})"
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSending) {
+                    showNotificationDialog = false
+                    selectedEntrantId = null
+                    messageText = ""
+                }
+            },
+            title = { Text("Send Notification") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = recipientLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Write a message to send to entrants. Entrants who opted out of notifications will not receive it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = messageText,
+                        onValueChange = { messageText = it },
+                        label = { Text("Notification Message *") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (messageText.isBlank()) return@TextButton
+                        isSending = true
+                        val targets = if (selectedId != null) listOf(selectedId) else entrants
+
+                        sendWaitlistNotification(
+                            ownerId = ownerId,
+                            lotteryId = lotteryId,
+                            lotteryName = lotteryName,
+                            targetEntrantIds = targets,
+                            recipientNames = names.toMap(),
+                            messageText = messageText.trim(),
+                            onDone = { sentCount ->
+                                isSending = false
+                                showNotificationDialog = false
+                                selectedEntrantId = null
+                                messageText = ""
+                                statusMessage = "Notification sent to $sentCount entrant(s)"
+                            },
+                            onError = { e ->
+                                isSending = false
+                                statusMessage = "Error sending: ${e.message}"
+                            }
+                        )
+                    },
+                    enabled = !isSending && messageText.isNotBlank()
+                ) {
+                    Text(if (isSending) "Sending..." else "Send")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNotificationDialog = false
+                        selectedEntrantId = null
+                        messageText = ""
+                    },
+                    enabled = !isSending
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     LotteryCard {
         if (entrants.isEmpty()) {
             Text(
@@ -357,31 +566,276 @@ private fun WaitlistCard(waitlist: List<String>, winners: List<String>) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp)
             )
-        }
-        entrants.forEachIndexed { index, entrantId ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = names[entrantId] ?: "Loading...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                if (entrantId in winners) {
+        } else {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Winner",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = "${entrants.size} Entrants",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            selectedEntrantId = null
+                            messageText = ""
+                            showNotificationDialog = true
+                        },
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text("Send notification")
+                    }
+                }
+
+                statusMessage?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+
+                entrants.forEachIndexed { index, entrantId ->
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selectedEntrantId = entrantId
+                                messageText = ""
+                                showNotificationDialog = true
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = names[entrantId] ?: "Loading...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (entrantId in winners) {
+                            Text(
+                                text = "Winner",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Text(
+                                text = "Notify →",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun InviteOwnersDialog(
+    lottery: Lottery,
+    allCampsites: List<Campsite>,
+    myId: String,
+    lotteryRepository: LotteryRepository,
+    onDismiss: () -> Unit
+) {
+    val owners = allCampsites
+        .map { it.ownerId }
+        .filter { it.isNotBlank() && it != myId}
+        .distinct()
+
+    val names = remember { mutableStateMapOf<String, String>() }
+    val sent = remember { mutableStateListOf<String>() }
+    var sendingId by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(owners) {
+        owners.filter { it !in names }.forEach { ownerId ->
+            loadProfile(
+                userId = ownerId,
+                onResult = { names[ownerId] = it.name.ifBlank { "Unnamed owner" } },
+                onError = { names[ownerId] = "Unknown owner" }
+            )
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Invite owners") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val errorMessage = error
+                if (errorMessage != null) {
+                    item {
+                        Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                if (owners.isEmpty()) {
+                    item {
+                        Text(
+                            text = if (allCampsites.isEmpty()) "Loading owners..."
+                            else "No other campsite owners to invite.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(owners) { ownerId ->
+                    val theirCampsites = ownedCampsites(allCampsites, ownerId)
+                        .joinToString(", ") { it.name }
+
+                    Card(
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = names[ownerId] ?: "Loading...",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (theirCampsites.isNotBlank()) {
+                                    Text(
+                                        text = theirCampsites,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if(ownerId in lottery.coOwnerIds) {
+                                Text("Co-host")
+                            }
+                            else if(ownerId in sent){
+                                Text("Invite sent")
+                            }
+                            else {
+                                Button(
+                                    onClick = {
+                                        sendingId = ownerId
+                                        error = null
+                                        lotteryRepository.sendInvite(
+                                            lotteryId = lottery.id,
+                                            fromOwnerId = myId,
+                                            toOwnerId = ownerId,
+                                            onSuccess = {
+                                                sent.add(ownerId)
+                                                sendingId = null
+                                            },
+                                            onFailure = {
+                                                error = it.message ?: "Could not send invite"
+                                                sendingId = null
+                                            }
+                                        )
+                                    },
+                                    enabled = sendingId == null,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text("Invite")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
+}
+
+/**
+ * Lets a co-owner choose which of their own campsites are in the lottery.
+ * Only their campsites are shown, so they can't change anyone else's.
+ *
+ * @param lottery the lottery they co-host
+ * @param myCampsites the co-owner's own campsites
+ * @param lotteryRepository used to save the change
+ * @param onDismiss closes the dialog
+ */
+@Composable
+private fun ManageMyCampsitesDialog(
+    lottery: Lottery,
+    myCampsites: List<Campsite>,
+    lotteryRepository: LotteryRepository,
+    onDismiss: () -> Unit
+) {
+    // which of my campsites are in the lottery right now, and which are ticked in the dialog
+    val alreadyIn = myCampsites.map { it.id }.filter { it in lottery.campsiteIds }
+    val selected = remember { mutableStateListOf<String>().apply { addAll(alreadyIn) } }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("Manage my campsites") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val errorMessage = error
+                if (errorMessage != null) {
+                    item { Text(errorMessage, color = MaterialTheme.colorScheme.error) }
+                }
+                if (myCampsites.isEmpty()) {
+                    item {
+                        Text(
+                            text = "List a campsite first to add it to this lottery.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(myCampsites) { site ->
+                    val checked = site.id in selected
+                    CampsitePickerRow(site = site, checked = checked) {
+                        if (checked) selected.remove(site.id) else selected.add(site.id)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !saving,
+                onClick = {
+                    val toAdd = selected.filter { it !in alreadyIn }
+                    val toRemove = alreadyIn.filter { it !in selected }
+                    if (toAdd.isEmpty() && toRemove.isEmpty()) {
+                        onDismiss()
+                        return@TextButton
+                    }
+                    saving = true
+                    error = null
+                    lotteryRepository.updateMyCampsites(
+                        lotteryId = lottery.id,
+                        toAdd = toAdd,
+                        toRemove = toRemove,
+                        onSuccess = { onDismiss() },
+                        onFailure = {
+                            saving = false
+                            error = it.message ?: "Could not save your campsites"
+                        }
+                    )
+                }
+            ) {
+                Text(if (saving) "Saving..." else "Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

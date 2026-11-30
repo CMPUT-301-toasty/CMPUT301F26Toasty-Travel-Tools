@@ -11,6 +11,7 @@ Issues:
 
 package com.example.toastytraveltools.view
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import com.example.toastytraveltools.view.components.MainTab
 import com.example.toastytraveltools.view.components.ToastyMainBottomBar
@@ -60,15 +61,24 @@ import com.google.firebase.firestore.FirebaseFirestore
 import java.text.SimpleDateFormat
 import java.util.Locale
 import android.util.Log
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.example.toastytraveltools.R
 import com.example.toastytraveltools.model.Campsite
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 // helper to safely parse campsites that might have been saved with either capitalized or lowercase keys
 fun DocumentSnapshot.toCampsiteSafely(): Campsite {
@@ -248,6 +258,34 @@ fun filter_search(
             onError(it)
         }
 }
+
+fun qrScanner(
+    onCampsiteClick: (String) -> Unit,
+    context: Context
+)
+{
+    val options = GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(
+            Barcode.FORMAT_QR_CODE
+        )
+        .enableAutoZoom()
+        .build()
+    val scanner = GmsBarcodeScanning.getClient(context, options)
+    var rawValue: String? = null
+    scanner.startScan()
+        .addOnSuccessListener { barcode ->
+            onCampsiteClick(barcode.rawValue?:"No Code Found")
+            rawValue = barcode.rawValue
+            Log.d("QRScannerDebug", "scanned qr code in function: ${rawValue?:"successError"}")
+        }
+        .addOnCanceledListener {
+            rawValue = "cancelled"
+        }
+        .addOnFailureListener { e ->
+            rawValue = "error"
+        }
+}
+
 @Composable
 fun CampsiteRow(
     campsite: Campsite,
@@ -315,7 +353,7 @@ fun CampsiteRow(
                 )
 
                 Text(
-                    text = "Rating: ${campsite.rating}",
+                    text = ratingRowText(campsite.rating),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -425,13 +463,34 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        label = { Text("Search for campsite") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterEnd
+                    ) {
+
+                            OutlinedTextField(
+                                value = search,
+                                onValueChange = { search = it },
+                                label = { Text("Search for campsite") },
+                                singleLine = true,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize(.125f)
+                                    .padding(top = 10.dp, end = 10.dp)
+                                    //.clickable{qrScanning = true}
+                                    .clickable{qrScanner(onCampsiteClick,context)}
+                                    //.clickable{Log.d("QRScannerDebug", "scanned qr code: ${qrScanner(context)?:"oops"}")}
+                            )
+                            {
+                                Image(
+                                    painter = painterResource(id = R.drawable.search_qr_code_icon),
+                                    contentDescription = "Search via QR Code",
+                                    modifier = Modifier
+                                )
+                            }
+
+                    }
                     Button(
                         shape = MaterialTheme.shapes.small,
                         onClick = { runSearch(search.trim()) }
@@ -539,6 +598,8 @@ fun SearchScreen(
                     }
                 }
             }
+            // qrScanner
+
 
             // results
             if (hasSearched) {
@@ -560,5 +621,23 @@ fun SearchScreen(
                 }
             }
         }
+        //if (qrScanning) {
+        //    LaunchedEffect(qrScanning)
+        //    {
+        //        scannedCode = null
+        //        scannedCode = qrScanner(context)
+        //        if (scannedCode != null) {
+        //            Log.d("QRScannerDebug", "scannedCode: ${scannedCode})")
+        //            if (scannedCode == "cancelled") {
+        //                qrScanning = false
+        //            } else if (scannedCode == "error") {
+        //                qrScanning = false
+        //            } else {
+        //                qrScanning = false
+        //                onCampsiteClick(scannedCode ?: "wut")
+        //            }
+        //        }
+        //    }
+        //}
     }
 }

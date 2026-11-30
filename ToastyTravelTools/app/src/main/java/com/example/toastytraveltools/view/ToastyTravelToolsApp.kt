@@ -182,31 +182,56 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
 
         composable("owner_lottery") {
             val mySites = ownedCampsites(campsiteRepository.campsites, deviceId)
-            var myLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+            // lotteries this owner created, and ones they co-host after accepting an invite
+            var createdLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+            var sharedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+
             DisposableEffect(deviceId) {
-                val listener = FirebaseFirestore.getInstance()
-                    .collection("lotteries")
+                val db = FirebaseFirestore.getInstance()
+                fun toLotteries(snapshot: com.google.firebase.firestore.QuerySnapshot) =
+                    snapshot.documents.mapNotNull { doc ->
+                        doc.toObject(Lottery::class.java)?.apply { id = doc.id }
+                    }
+
+                val createdListener = db.collection("lotteries")
                     .whereEqualTo("ownerId", deviceId)
                     .addSnapshotListener { snapshot, _ ->
-                        if (snapshot != null) {
-                            myLotteries = snapshot.documents
-                                .mapNotNull { doc -> doc.toObject(Lottery::class.java)?.apply { id = doc.id } }
-                                .sortedByDescending { it.registrationStart?.seconds ?: 0L }
-                        }
+                        if (snapshot != null) createdLotteries = toLotteries(snapshot)
                     }
-                onDispose { listener.remove() }
+                val sharedListener = db.collection("lotteries")
+                    .whereArrayContains("coOwnerIds", deviceId)
+                    .addSnapshotListener { snapshot, _ ->
+                        if (snapshot != null) sharedLotteries = toLotteries(snapshot)
+                    }
+                onDispose {
+                    createdListener.remove()
+                    sharedListener.remove()
+                }
             }
+
+            val myLotteries = (createdLotteries + sharedLotteries)
+                .distinctBy { it.id }
+                .sortedByDescending { it.registrationStart?.seconds ?: 0L }
             OwnerLotteriesScreen(
                 myLotteries = myLotteries,
                 myCampsites = mySites,
                 onLotteryClick = { id -> navController.navigate("lottery/$id") },
                 onCreateLotteryClick = { navController.navigate("owner_create_lottery") },
+                onSentNotificationsClick = { navController.navigate("owner_sent_notifications") },
                 onSwitchToEntrantMode = { goToExplore() },
                 onSitesClick = { navController.navigate("owner_sites") },
                 onLotteriesClick = { navController.navigate("owner_lottery") },
                 onBookingsClick = { navController.navigate("owner_booking") }
             )
         }
+
+        composable("owner_sent_notifications") {
+            OwnerSentNotificationsScreen(
+                ownerId = deviceId,   // must match the ownerId written in sendWaitlistNotification
+                onBack = { navController.popBackStack() }
+            )
+        }
+
 
         // Owner forms. Anyone can list a campsite; ownerId is this device's id.
         composable("owner_add") {
@@ -352,7 +377,8 @@ fun ToastyTravelToolsApp(notificationsAllowed: Boolean = true) {
                 onAdminClick = { navController.navigate("admin") },
                 onCreateLotteryClick = { navController.navigate("owner_create_lottery") },
                 onLotteryClick = { lotteryId -> navController.navigate("lottery/$lotteryId") },
-                onManagerClick = { navController.navigate(route = "owner_sites") },
+                onManagerModeClick = { navController.navigate("owner_sites") },
+                lotteryRepository = lotteryRepository,
                 adminViewMode = adminViewMode,
                 onSwitchToOwnerView = { adminViewMode = "owner" },
                 onSwitchToEntrantView = { adminViewMode = "entrant" },
