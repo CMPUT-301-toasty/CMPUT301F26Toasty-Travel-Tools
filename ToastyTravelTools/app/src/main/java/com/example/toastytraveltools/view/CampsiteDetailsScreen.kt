@@ -107,17 +107,13 @@ fun updateScore(campsite: Campsite){
                 }
             }
             Log.d("Debug", "${scoreTotal} & ${scoreCount}")
+            // 0 scores -> 0.0, never 0/0 = NaN
+            val average = if (scoreCount == 0) 0.0 else scoreTotal.toDouble() / scoreCount.toDouble()
             FirebaseFirestore.getInstance()
                 .collection("campsites")
                 .document(campsite.id)
-                .update("rating", scoreTotal.toDouble()/scoreCount.toDouble())
-            //Log.d("ReservationDebug", "scoreTotal:, ${scoreTotal}")
-            //Log.d("ReservationDebug", "scoreTotal:, ${scoreCount}")
-            if (scoreCount == 0){
-                campsite.rating = 0.0
-            } else {
-                campsite.rating = scoreTotal.toDouble() / scoreCount.toDouble()
-            }
+                .update("rating", average)
+            campsite.rating = average
         }
         .addOnFailureListener {  }
 }
@@ -189,7 +185,8 @@ fun CampsiteDetailsScreen(
 
 
     }
-    updateScore(snapshot_campsite) //ensure accurate rating before opening campsite
+    // ensure accurate rating before opening campsite; run once per campsite, not on every recomposition
+    LaunchedEffect(snapshot_campsite.id) { updateScore(snapshot_campsite) }
     // Instagram-style ownership: the device that listed the campsite owns it
     val isOwner = isCampsiteOwner(snapshot_campsite.ownerId, deviceId)
     Column(
@@ -264,7 +261,7 @@ fun CampsiteDetailsScreen(
                     )
                     Text(
                         //text = "${snapshot_campsite.rating}",
-                        text = "$campsiteRating",
+                        text = ratingLabel(campsiteRating),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
